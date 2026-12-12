@@ -187,6 +187,42 @@ steps, and a 180 second timeout into temporary paths. It completed with
 three steps produced no patch. The temporary database held exactly one
 row after the run.
 
+## Phase 6 analysis
+
+Phase 6 adds `analysis/analyze.py`. It reads `results/runs.sqlite` and
+`tasks/*.json`, joins task repo and merged date onto each run, and
+regenerates every table, chart, and headline from the one command below.
+Rates use completed runs only.
+
+```sh
+uv run python -m analysis.analyze
+```
+
+Outputs land in `results/analysis/`: `summary_by_model.csv`,
+`summary_by_task.csv`, `reason_breakdown.csv`, `contamination.csv`,
+`headline.json`, `failure_labels.csv`, `pass_rate_by_model.png`,
+`cost_per_solved.png`, and `steps_by_model.png`. The pass rate chart
+carries 95 percent Wilson error bars. The contamination split uses the
+measured cutoffs for `deepseek-v4.1-flash` (2025-05) and `minimax-m3`
+(2025-01) and reports `glm-5.3` and `qwen3.7-plus` as `unknown_cutoff`,
+since no cutoff was measured for them. All 30 tasks merged in 2026-05 or
+later, so both known-cutoff models fall entirely in `after_cutoff`.
+
+On the completed grid of 120 runs over 30 tasks and 4 models, 32 runs
+passed for an overall pass rate of 26.7 percent with a 95 percent Wilson
+interval from 19.6 to 35.2 percent. Per model, `qwen3.7-plus` passed
+12/30, `deepseek-v4.1-flash` 10/30, `glm-5.3` 8/30, and `minimax-m3`
+2/30. Total list cost was about $5.898 with about $3.445 of allowance
+consumed and $0 billed.
+
+Most failures ended with no patch: 76 of 120 runs have reason
+`no_patch`, and 74 of those stopped at `max_steps`, which accounts for
+109 of all stop reasons. This section reports that measured overlap only
+and does not claim a cause for it. `failure_labels.csv` carries a
+`suggested_label` from simple deterministic rules next to an empty
+`manual_label` column. The suggestions are unreviewed hints for hand
+labelling, not findings, until a person fills in `manual_label`.
+
 ## Limitations
 
 Phase 3 covers the model wrapper, task loading, sandbox grading, and
