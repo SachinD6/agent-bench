@@ -10,6 +10,10 @@ copies in the test files from the fix commit, and runs the fail-to-pass and
 pass-to-pass test groups. There is no agent loop and no model call in this
 phase.
 
+Phase 3 adds a minimal agent loop over the model wrapper and the sandbox.
+The loop runs one Click task, logs each step, extracts a patch, and grades
+the patch through Phase 2 grading.
+
 ## Run tests and lint
 
 Install uv, then sync the locked dependencies.
@@ -76,11 +80,43 @@ uv run python -m harness.grade tasks/click__pr-3884.json --repo-dir .cache/click
 Each grading run above repeated twice with the same outcome set the task
 `validated` flag to true.
 
+## Phase 3 agent runs
+
+Phase 3 adds `harness/agent.py`. The agent loop sends one system prompt,
+the issue text, and a step budget note to the model. It exposes the same
+four tools to every model: `read_file`, `edit_file`, `run_command`, and
+`submit`. Each step allows one tool call. Tool results go back to the
+model, step records append to a JSONL log, and the loop extracts a patch
+with git after it stops. The `--run-budget-usd` flag defaults to 1.0 and
+caps spend on top of the budget from the environment.
+
+Run one Click task with a Go model.
+
+```sh
+set -a; source .env; set +a
+uv run python -m harness.agent tasks/click__pr-3884.json --model deepseek-v4.1-flash --image agent-bench-click:bb695aa --repo-dir .cache/click
+```
+
+The run writes three files under `results/`. The `.jsonl` file holds one
+step record per step. The `.patch` file holds the extracted diff. The
+`-result.json` file holds the agent result and the grade. The command
+prints a summary JSON without the long grade outputs. It exits 0 only
+when the agent submits.
+
+Live run on 2026-12-12 with `deepseek-v4.1-flash` used 25 steps and
+stopped at `max_steps` without submitting. Its patch still passed
+grading with `reason_code` `passed`. It used 217530 prompt tokens and
+9770 completion tokens, for list cost 0.00876222 USD, billed cost 0.0
+USD, and allowance 0.00525732 USD with the default 1.0 USD run budget
+cap.
+
 ## Limitations
 
-Phase 2 covers the model wrapper, task loading, and grading for one Click
-task. Agent runs, result storage, and reporting do not exist yet. Usage
-parsing tolerates missing fields, so a provider response without list cost,
-billed cost, or allowance fields records zero cost instead of failing.
-Parallel in-flight calls can overshoot the cap slightly because the check
-runs before a call and the record runs after it.
+Phase 3 covers the model wrapper, task loading, sandbox grading, and
+the agent loop for one Click task. The loop allows one tool call per
+step and defaults to 25 steps. The live run above fixed the task but
+used all 25 steps without submitting. Usage parsing tolerates missing
+fields, so a provider response without list cost, billed cost, or
+allowance fields records zero cost instead of failing. Parallel
+in-flight calls can overshoot the cap slightly because the check runs
+before a call and the record runs after it.

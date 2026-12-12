@@ -1,3 +1,4 @@
+import base64
 import subprocess
 from pathlib import Path
 
@@ -174,6 +175,62 @@ def test_apply_patch_success(monkeypatch):
     assert apply_calls[0][-1] == (
         "git apply --whitespace=nowarn /tmp/agent.patch"
     )
+
+
+def test_read_text_decodes_base64_output(monkeypatch):
+    encoded = base64.b64encode("hello\n".encode()).decode()
+    calls = []
+
+    def handler(args, kwargs):
+        calls.append(args)
+        if args[1] == "run":
+            return _done(args)
+        return _done(args, stdout=encoded)
+
+    _install(monkeypatch, handler)
+    with Sandbox(_config()) as box:
+        assert box.read_text("/app/a b.txt") == "hello\n"
+
+    exec_cmd = calls[1][-1]
+    assert exec_cmd == "base64 -w0 -- '/app/a b.txt'"
+
+
+def test_read_text_failure_and_timeout_raise(monkeypatch):
+    _install(
+        monkeypatch,
+        lambda a, k: _done(a) if a[1] == "run"
+        else _done(a, returncode=1, stderr="no file"),
+    )
+    with Sandbox(_config()) as box:
+        with pytest.raises(SandboxError, match="no file"):
+            box.read_text("/app/missing.txt")
+
+    def timing_out(args, kwargs):
+        if args[1] == "run":
+            return _done(args)
+        raise subprocess.TimeoutExpired(args, kwargs.get("timeout"))
+
+    _install(monkeypatch, timing_out)
+    with Sandbox(_config()) as box:
+        with pytest.raises(SandboxError, match="timed out"):
+            box.read_text("/app/slow.txt")
+
+
+def test_write_text_copies_temp_file_content(monkeypatch):
+    captured = {}
+
+    def handler(args, kwargs):
+        if args[1] == "cp":
+            captured["content"] = Path(args[2]).read_text()
+            captured["dest"] = args[3]
+        return _done(args)
+
+    _install(monkeypatch, handler)
+    with Sandbox(_config()) as box:
+        box.write_text("/app/new.txt", "fresh content")
+
+    assert captured["content"] == "fresh content"
+    assert captured["dest"] == "agent-bench-abc123:/app/new.txt"
 
 
 def test_exit_always_removes_even_on_error(monkeypatch):

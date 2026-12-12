@@ -1,3 +1,5 @@
+import base64
+import binascii
 import shlex
 import subprocess
 import tempfile
@@ -161,6 +163,40 @@ class Sandbox:
             raise SandboxError(
                 f"docker cp failed: {_as_text(done.stderr).strip()}"
             )
+
+    def read_text(self, container_path) -> str:
+        result = self.run(
+            f"base64 -w0 -- {shlex.quote(str(container_path))}"
+        )
+        if result.timed_out:
+            raise SandboxError(f"read timed out: {container_path}")
+        if not result.ok:
+            raise SandboxError(
+                f"read failed for {container_path}: "
+                f"{result.stderr.strip()}"
+            )
+        try:
+            encoded = result.stdout.strip().encode("ascii")
+            return base64.b64decode(encoded, validate=True).decode(
+                "utf-8"
+            )
+        except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+            raise SandboxError(
+                f"read failed for {container_path}: {exc}"
+            ) from exc
+
+    def write_text(self, container_path, content) -> None:
+        tmp = tempfile.NamedTemporaryFile(
+            "w", suffix=".txt", delete=False, encoding="utf-8"
+        )
+        try:
+            tmp.write(content)
+        finally:
+            tmp.close()
+        try:
+            self.copy_in(tmp.name, container_path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
 
     def apply_patch(self, diff_text: str) -> bool:
         tmp = tempfile.NamedTemporaryFile(
