@@ -144,11 +144,55 @@ files and older bases fail pass-to-pass validation against the pinned
 modern dependencies. Click ran past its quota of 12 to reach the 30 task
 total.
 
+## Phase 5 run grid
+
+Phase 5 adds `harness/run.py`. It runs tasks times models times seeds
+under one global budget cap and records every attempt in SQLite at
+`results/runs.sqlite` by default. Step logs and patches land in
+`results/runs/` by default. Tasks run one at a time per task across
+models and seeds, and task order cycles through repos, so a budget stop
+spreads across repos instead of draining one repo first. Every model
+sees the same task prefix in the same order.
+
+```sh
+set -a; source .env; set +a
+uv run python -m harness.run \
+  --models glm-5.3,minimax-m3,qwen3.7-plus,deepseek-v4.1-flash \
+  --seeds 0 --concurrency 3 --max-steps 18 --budget-usd 20
+```
+
+That command is the planned full grid. It was not run for Phase 5. The
+budget is a list cost cap. Go billed cost stays 0 within allowance
+limits, and billed and allowance spend are tracked in separate columns
+instead of counting toward the cap.
+
+The grid is resumable. A rerun with the same settings skips rows
+already marked `completed` for that config hash and retries the rest.
+Rows left in `running` by a dead process become `error` rows with
+`interrupted` on startup and then retry. Changing max steps, timeouts,
+or tool definitions changes the config hash and starts a fresh set of
+rows beside the old ones. Once the seeded plus new spend reaches the
+cap, later specs are written as `skipped_budget` rows without running
+the agent. A rerun with a larger budget retries those rows.
+
+Seed handling has a limit worth stating plainly. The seed is recorded
+and forms part of each run id, but `call_model` takes no seed
+parameter, so different seeds would send the same prompts with only a
+different session id. The planned full grid therefore uses seed `0`
+only. Treat different seeds as repeats, not as independent samples.
+
+A bounded Phase 5 smoke run used `deepseek-v4.1-flash`, one task, three
+steps, and a 180 second timeout into temporary paths. It completed with
+`stop_reason` `max_steps` and grade `reason_code` `no_patch`, since
+three steps produced no patch. The temporary database held exactly one
+row after the run.
+
 ## Limitations
 
 Phase 3 covers the model wrapper, task loading, sandbox grading, and
 the agent loop for one Click task. Phase 4 mined tasks are validated
-against their real fixes, but no agent run has graded them yet. The loop allows one tool call per
+against their real fixes, and only the Phase 5 smoke above has graded
+one of them with an agent patch. The loop allows one tool call per
 step and defaults to 25 steps. The live run above fixed the task but
 used all 25 steps without submitting. Usage parsing tolerates missing
 fields, so a provider response without list cost, billed cost, or
