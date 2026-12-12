@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-bench"
+version = "0.1.0"
+description = "Benchmark harness for coding agents on OpenCode Go"
+requires-python = ">=3.12,<3.13"
+dependencies = ["litellm"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["C901", "E", "F"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
