@@ -456,7 +456,9 @@ def _load_dotenv(path=Path(".env")) -> None:
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
-        os.environ.setdefault(key.strip(), value)
+        # Project .env wins over inherited shell keys. A same-named inherited
+        # key from another workspace would silently bill the wrong account.
+        os.environ[key.strip()] = value
 
 
 def _sanitize_model(model: str) -> str:

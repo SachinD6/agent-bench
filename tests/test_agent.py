@@ -1,10 +1,12 @@
 import asyncio
 import json
+import os
 from types import SimpleNamespace
 
 from harness.agent import (
     TOOL_DEFINITIONS,
     AgentConfig,
+    _load_dotenv,
     run_agent,
     write_step_log,
 )
@@ -15,6 +17,14 @@ from harness.models import (
     ToolCall,
 )
 from harness.sandbox import CommandResult
+
+def test_load_dotenv_project_file_wins_over_inherited_env(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENCODE_API_KEY=project-key\n")
+    monkeypatch.setenv("OPENCODE_API_KEY", "inherited-key")
+    _load_dotenv(env_file)
+    assert os.environ["OPENCODE_API_KEY"] == "project-key"
+
 
 SYNTHETIC_DIFF = "diff --git a/hello.py b/hello.py\n-old\n+new\n"
 LS_OUTPUT = "hello.py\n"
