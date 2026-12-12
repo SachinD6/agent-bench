@@ -1,18 +1,112 @@
 # agent-bench
 
-Phase 1 adds the project foundation and one model wrapper. The wrapper calls
-OpenCode Go through LiteLLM, parses the response, and records spend on a
-budget tracker. Later phases will add tasks, runners, results, and analysis.
+32 of 120 runs passed (26.7 percent, 95 percent Wilson CI 19.6 to 35.2 percent) at $5.8978 list cost, with $3.4454 allowance consumed and $0 billed.
 
-Phase 2 adds sandbox grading for one Click task. The grader builds a Docker
-image from the base commit snapshot, applies a patch inside the container,
-copies in the test files from the fix commit, and runs the fail-to-pass and
-pass-to-pass test groups. There is no agent loop and no model call in this
-phase.
+| Model | Passed | Pass rate | 95 percent Wilson CI | List cost |
+| --- | --- | --- | --- | --- |
+| qwen3.7-plus | 12/30 | 40.0 percent | 24.6 to 57.7 percent | $0.8842 |
+| deepseek-v4.1-flash | 10/30 | 33.3 percent | 19.2 to 51.2 percent | $0.2778 |
+| glm-5.3 | 8/30 | 26.7 percent | 14.2 to 44.4 percent | $3.3447 |
+| minimax-m3 | 2/30 | 6.7 percent | 1.8 to 21.3 percent | $1.3912 |
 
-Phase 3 adds a minimal agent loop over the model wrapper and the sandbox.
-The loop runs one Click task, logs each step, extracts a patch, and grades
-the patch through Phase 2 grading.
+## Reproduce
+
+The recorded grid used seed 0 only, concurrency 3, at most 18 steps per
+run, and a $20 list cost budget cap. Models ran on OpenCode Go through
+LiteLLM. Run these steps from the repo root in order.
+
+1. Sync the locked dependencies.
+
+```sh
+uv sync
+```
+
+2. Source `.env`. Copy `.env.example` to `.env` first and fill in your
+   key if `.env` is absent. The CLIs load the project `.env` file
+   themselves and let its values win over keys inherited from the shell.
+   Source it here so direct probes use the same key.
+
+```sh
+set -a; source .env; set +a
+```
+
+3. Mine the task set. This clones each repo into `.cache/<slug>`, builds
+   one Docker image per accepted task, and validates each candidate
+   against its real fix and the unfixed code.
+
+```sh
+uv run python -m harness.mine \
+  --repo pallets/click --repo pallets/flask --repo pallets/werkzeug \
+  --quota pallets/click=12 --quota pallets/flask=11 \
+  --quota pallets/werkzeug=10 --max-prs 250 --command-timeout 180
+```
+
+4. Run the full grid over the mined tasks.
+
+```sh
+uv run python -m harness.run \
+  --models glm-5.3,minimax-m3,qwen3.7-plus,deepseek-v4.1-flash \
+  --seeds 0 --concurrency 3 --max-steps 18 --budget-usd 20
+```
+
+5. Regenerate the analysis tables, charts, and headline from the runs
+   database.
+
+```sh
+uv run python -m analysis.analyze
+```
+
+6. Build the static results site from the analysis outputs and the runs
+   database.
+
+```sh
+uv run python -m analysis.build_site
+```
+
+7. Serve the site and open it in a browser.
+
+```sh
+python3 -m http.server 8000 --directory site
+```
+
+## Limitations
+
+- **Single seed.** The grid used seed 0 only. `call_model` takes no seed
+  parameter, so a repeat with a different seed would send the same
+  prompts with only a different session id. Repeats are not independent
+  samples.
+- **Step cap.** Runs stopped at 18 steps. In the recorded grid, 109 of
+  120 completed runs stopped at `max_steps` and 76 ended with reason
+  `no_patch`. Of those 76, 74 stopped at `max_steps`. That overlap is
+  measured only. This README does not claim a cause for it.
+- **Unreviewed failure labels.** `failure_labels.csv` has 88 rows and
+  every `manual_label` cell is empty. The `suggested_label` values are
+  unreviewed hints for hand labelling, not findings.
+- **Task mix and selection.** Click contributes 19 tasks, Werkzeug 10,
+  and Flask 1. Mining accepted small pull requests whose fail-to-pass
+  and pass-to-pass groups validated cleanly, so the set favours small
+  pull requests over larger changes.
+- **Contamination split is partial.** All 30 tasks merged in 2026, from
+  2026-05-21 to 2026-11-12. Measured cutoffs exist only for
+  `deepseek-v4.1-flash` (2025-05) and `minimax-m3` (2025-01), and both
+  models fall entirely after their cutoffs. No cutoff was measured for
+  `glm-5.3` or `qwen3.7-plus`, so those rows stay `unknown_cutoff`.
+- **Ranking is uncertain.** Each model has 30 runs. The Wilson intervals
+  overlap for the leading models, so the order in the table above is not
+  a settled ranking.
+- **Cost accounting on Go.** The $20 cap counts list cost. The recorded
+  grid spent $5.8978 in list cost, consumed $3.4454 of allowance, and
+  billed $0. List cost, billed cost, and allowance consumed stay in
+  separate columns.
+- **Docker and network.** Image builds need network access for package
+  installs. Graded containers run offline with network set to none.
+- **Reruns are the source of truth.** The results database and run logs
+  under `results/` are gitignored. A fresh checkout has no recorded
+  numbers until you rerun the grid and the analysis. The generated
+  files under `site/` are tracked snapshots of one recorded grid.
+- **Plain generated HTML.** The site is one generated page with inline
+  CSS and JavaScript. It uses no framework and loads no external assets.
+  Task filtering runs in the browser only.
 
 ## Run tests and lint
 
@@ -223,12 +317,12 @@ and does not claim a cause for it. `failure_labels.csv` carries a
 `manual_label` column. The suggestions are unreviewed hints for hand
 labelling, not findings, until a person fills in `manual_label`.
 
-## Limitations
+## Limitations at Phase 3
 
 Phase 3 covers the model wrapper, task loading, sandbox grading, and
 the agent loop for one Click task. Phase 4 mined tasks are validated
-against their real fixes, and only the Phase 5 smoke above has graded
-one of them with an agent patch. The loop allows one tool call per
+against their real fixes, and the Phase 5 grid later graded all of
+them with agent patches. The loop allows one tool call per
 step and defaults to 25 steps. The live run above fixed the task but
 used all 25 steps without submitting. Usage parsing tolerates missing
 fields, so a provider response without list cost, billed cost, or

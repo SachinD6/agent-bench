@@ -48,3 +48,4 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Run the grid](./run-grid.md) covers a bounded SQLite grid run, resume skipping, and budget-stop rows.
 - [Mine tasks](./mine-tasks.md) covers candidate mining into temp tasks and a report.
 - [Run harness tests](./harness-tests.md) covers lint and the fake-boundary unit suite.
+- [Results site](./results-site.md) covers building and serving the static results page and checking its headline, tasks, and charts.
