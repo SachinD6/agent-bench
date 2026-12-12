@@ -1,0 +1,34 @@
+{
+  "id": "fastapi__pr-16557",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16557",
+  "base_commit": "e08d28df250b4e810862723166c83d2919944ed1",
+  "fix_commit": "75f3a149359bfd39665aaf81dc223fb6fc28da23",
+  "merged_at": "2026-10-20T22:19:33Z",
+  "issue_text": "\ud83d\udc1b Fix `AliasChoices` extraction for form models\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py",
+    "tests/test_union_form_normalization.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_model_files_can_share_an_unused_alias_choice",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_empty_form_model_value_accepts_field_name",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_form_model_fields_can_share_an_unused_alias_choice",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_unused_form_alias_choice_keeps_extra_value_shape",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_checkbox_model_accepts_field_name",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_unchecked_checkbox_with_alias_choices_overrides_defaults",
+    "tests/test_union_form_normalization.py::test_alias_choices_and_forbidden_extras"
+  ],
+  "pass_to_pass": [
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_checkbox_alias_choices_preserve_validation_precedence",
+    "tests/test_union_form_normalization.py::test_validate_default_is_preserved",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_form_list_alias_choices_preserve_empty_items",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_checkbox_with_alias_choices",
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_openapi_schema",
+    "tests/test_union_form_normalization.py::test_aliased_discriminator"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16557: 1 source file(s), 7 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,28 @@
+{
+  "id": "openai-agents-python__pr-6677",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6677",
+  "base_commit": "693a278e5b027ff901f76092e7f1a1f5a620b635",
+  "fix_commit": "3dc1d83f8525523377bcc9111b7e2eddd10d7d66",
+  "merged_at": "2026-12-11T19:58:02Z",
+  "issue_text": "### Summary\n\nUnixLocal read its workspace fingerprint helper from a local file at execution time. Changes to that file could change what the shell ran.\n\nUnixLocal now passes the packaged script directly to the shell and supplies workspace arguments separately. The fingerprint algorithm and cache location stay the same. Remote sandboxes continue to use their installed helper.\n\n### Test plan\n\nThree regression checks failed before the fix. All five focused checks and 127 released API checks passed on Linux. Built a wheel from the source distribution, installed it offline and verified the packaged helper. Native macOS remains untested. A file lease fixture failed on the first full run and passed in isolation and on rerun.\n\nThe local Python verification suite passed 13,904 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/sandbox/test_unix_local.py"
+  ],
+  "fail_to_pass": [
+    "tests/sandbox/test_unix_local.py::test_unix_fingerprint_uses_packaged_source_and_preserves_cache_and_skips",
+    "tests/sandbox/test_unix_local.py::test_unix_fingerprint_failure_keeps_internal_diagnostic_label",
+    "tests/sandbox/test_unix_local.py::test_default_fingerprint_helper_keeps_remote_installation"
+  ],
+  "pass_to_pass": [
+    "tests/sandbox/test_unix_local.py::test_client_delete_keeps_workspace_removal_off_the_event_loop",
+    "tests/sandbox/test_unix_local.py::test_base_default_create_preserves_provider_write_semantics",
+    "tests/sandbox/test_unix_local.py::test_base_default_create_allows_a_missing_parent",
+    "tests/sandbox/test_unix_local.py::test_apply_patch_create_supports_a_symlinked_parent",
+    "tests/sandbox/test_unix_local.py::test_apply_patch_create_reports_collision_inside_a_read_only_parent",
+    "tests/sandbox/test_unix_local.py::test_apply_patch_create_accepts_a_destination_at_the_component_limit"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6677: 3 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

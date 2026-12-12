@@ -1,0 +1,32 @@
+{
+  "id": "fastapi__pr-16564",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16564",
+  "base_commit": "3b39c91cd1f221042313634db901c64615bb4fb5",
+  "fix_commit": "1282e9a9f1ac0647cb2031c6dd9c1d5631ade4d4",
+  "merged_at": "2026-10-21T08:05:32Z",
+  "issue_text": "\ud83d\udc1b Fix validation error locations for form and file `AliasChoices`\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_file_alias_choices_errors_use_selected_aliases",
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_unselected_file_alias_choices_use_the_next_alias",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_required_form_alias_choices_preserve_validation_precedence",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_form_list_alias_choices_error_uses_selected_alias",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_individual_form_parameters_can_share_an_alias_choice",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_checkbox_alias_choices_preserve_validation_precedence"
+  ],
+  "pass_to_pass": [
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_individual_file_alias_choices",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_form_model_fields_can_share_an_unused_alias_choice",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_unchecked_checkbox_with_alias_choices_overrides_defaults",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_empty_form_values_with_alias_choices",
+    "tests/test_request_params/test_form/test_nullable_and_defaults.py::test_form_list_alias_choices_preserve_empty_items",
+    "tests/test_request_params/test_file/test_nullable_and_defaults.py::test_model_bytes_files_use_validation_aliases"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16564: 1 source file(s), 6 fail-to-pass test(s).",
+  "validated": true
+}

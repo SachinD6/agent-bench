@@ -1,0 +1,28 @@
+{
+  "id": "openai-agents-python__pr-6669",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6669",
+  "base_commit": "a54203394fdf4032835704f84b4d253b3f589438",
+  "fix_commit": "53cf9661ebea8ec2090360ccfe2be361db3d6b43",
+  "merged_at": "2026-12-11T08:00:20Z",
+  "issue_text": "This pull request fixes a bug that let UnixLocal commands keep modifying the workspace after callers cancelled `session.exec()`.\n\n### Summary\n\nKeep ownership of the subprocess during pipe setup and stop the live leader and its process group on cancellation. Close the local pipe readers and bound the wait for the direct child so detached jobs cannot delay cancellation indefinitely. Preserve the original `CancelledError` and its message across repeated cancellation.\n\nKeep command launch and timeout behavior intact. Cancellation skips an exited leader's old group. A command timeout still signals the group when a background child holds a pipe open after the shell exits.\n\n### Test plan\n\n- Reproduced both cancellation failures before the fix. Verified 11 focused cases on native macOS with Python 3.13, including concurrent commands, detached writers and cancellation immediately after timeout.\n- Ran the full verification script in the Codex sandbox. 13,804 tests passed and 106 were skipped.\n- Linux and uvloop were not exercised locally.\n\n### Issue number\n\nFixes #6519\n\n### Checks",
+  "test_files": [
+    "tests/sandbox/test_unix_local.py"
+  ],
+  "fail_to_pass": [
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_cancellation_stops_only_its_group",
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_cancellation_with_detached_pipe_holder",
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_timeout_still_stops_child_after_shell_exit"
+  ],
+  "pass_to_pass": [
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_preserves_absolute_command_in_shell_source",
+    "tests/sandbox/test_unix_local.py::test_unix_local_uses_custom_host_environment_allowlist",
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_rebases_path_argument_after_non_shell_c",
+    "tests/sandbox/test_unix_local.py::test_unix_local_exec_preserves_shell_positional_arguments_with_quoted_root",
+    "tests/sandbox/test_unix_local.py::test_unix_local_uses_default_allowlist_when_inheritance_is_disabled",
+    "tests/sandbox/test_unix_local.py::test_unix_local_shell_tool_preserves_absolute_command_in_shell_source"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6669: 1 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

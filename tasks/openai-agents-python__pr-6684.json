@@ -1,0 +1,26 @@
+{
+  "id": "openai-agents-python__pr-6684",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6684",
+  "base_commit": "2e9813914c7b4bdcfa0084fe586d04d868f17c60",
+  "fix_commit": "90af9bcf0f1ebdfda365abe4aebaf0dc44308cd3",
+  "merged_at": "2026-12-11T23:46:31Z",
+  "issue_text": "### Summary\n\nAfter #6674 removed malformed frames from JSON errors, the session iterator could still retain an earlier event in the traceback. An error handler could read previous model output even when model data logging was disabled.\n\nThe parser now marks the replacement `JSONDecodeError` as redacted. The session then clears the retained context through its existing redaction path. Callers that enable model data logging still receive the original diagnostics.\n\n### Test plan\n\nThe regression test first delivers a valid event, then a malformed frame. It reproduced the leak on `main` and now passes with both logging settings. All 171 focused tests passed.\n\nThe full local verification suite passed 13,977 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/realtime/test_openai_realtime.py"
+  ],
+  "fail_to_pass": [
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_malformed_frame_after_session_output"
+  ],
+  "pass_to_pass": [
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_raw_event_preserves_null_previous_item_id",
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_malformed_frame_diagnostics_respect_model_data_redaction",
+    "tests/realtime/test_openai_realtime.py::TestConnectionLifecycle::test_session_update_disable_turn_detection",
+    "tests/realtime/test_openai_realtime.py::TestConnectionLifecycle::test_connect_already_connected_assertion",
+    "tests/realtime/test_openai_realtime.py::TestConnectionLifecycle::test_connect_with_empty_transport_config",
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_handle_malformed_json_logs_error_continues"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6684: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

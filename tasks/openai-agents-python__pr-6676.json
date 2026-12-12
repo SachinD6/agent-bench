@@ -1,0 +1,26 @@
+{
+  "id": "openai-agents-python__pr-6676",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6676",
+  "base_commit": "5e06dc372fb2086d6bc613052c59da2ac6652444",
+  "fix_commit": "2e9813914c7b4bdcfa0084fe586d04d868f17c60",
+  "merged_at": "2026-12-11T20:06:15Z",
+  "issue_text": "### Summary\n\nAfter an MCP server reconnected, the SDK used the first matching tool in the new listing. If the server listed that name twice, the order of the results determined which definition the SDK used.\n\nRecovery now checks the full listing before it dispatches the call. It rejects ambiguous matches for the requested name. A single match still goes through the existing validation, and duplicates for unrelated names do not block the call.\n\n### Test plan\n\nSix regression cases failed on the original code. The focused suite passed 68 tests and skipped one. It covers duplicates across pages, unrelated names and successful recovery.\n\nThe local Python verification suite passed 13,911 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/mcp/test_streamable_http_session_recovery.py"
+  ],
+  "fail_to_pass": [
+    "tests/mcp/test_streamable_http_session_recovery.py::test_recovered_tool_requires_one_matching_definition"
+  ],
+  "pass_to_pass": [
+    "tests/mcp/test_streamable_http_session_recovery.py::test_default_retries_use_the_live_connection_after_backoff",
+    "tests/mcp/test_streamable_http_session_recovery.py::test_isolated_rejection_survives_client_close_failure",
+    "tests/mcp/test_streamable_http_session_recovery.py::test_protected_listing_failure_preserves_retry_decision",
+    "tests/mcp/test_streamable_http_session_recovery.py::test_shutdown_during_retirement_finishes_closing_the_previous_transport",
+    "tests/mcp/test_streamable_http_session_recovery.py::test_initialize_rejection_preserves_the_protocol_error",
+    "tests/mcp/test_streamable_http_session_recovery.py::test_caller_cancellation_wins_over_simultaneous_isolated_http_failure"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6676: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,26 @@
+{
+  "id": "celery__pr-11156",
+  "repo": "celery/celery",
+  "pr_url": "https://github.com/celery/celery/pull/11156",
+  "base_commit": "98ddb116529534b4e95c889e39c86d505a8b2d18",
+  "fix_commit": "c0b177edeb328cd9cd3ad5048a05e1edbaee8516",
+  "merged_at": "2026-11-24T12:32:52Z",
+  "issue_text": "Fixes #11138\n\n## Description\n\nSince #10500 (5.7.0), `synloop` drains the event dispatcher connection after every cycle, using `_quick_drain`'s default 0.1 s timeout. That connection rarely has a frame, so each cycle waits the full 0.1 s. With `worker_prefetch_multiplier=1`, gevent/eventlet workers now take ~100 ms between messages.\n\nThis PR drains that connection with a 1 ms timeout. Not 0: on a non-blocking socket, py-amqp busy-loops until the rest of a partly received frame arrives (celery/py-amqp#492). The loop still cycles at least every 2 s (`connection.drain_events(timeout=2.0)`), so broker heartbeats on the dispatcher connection are still read. Prefork workers are unaffected: asynloop only calls `_quick_drain` once at startup, and that call is unchanged.\n\n### Reproduction\nRabbitMQ broker, Redis backend, `-P gevent -c 1`, `worker_prefetch_multiplier=1`, `task_acks_late=True`. 200 no-op tasks sent at once; gap between consecutive results' `date_done`:\n\n| version | median gap | p90 |\n|---|---|---|\n| 2de9b55^ (just before #10500) | 3.0 ms | 3.7 ms |\n| 5.7.0 | **101.3 ms** | 103.0 ms |\n| `main` (a2d470f19) | **101.4 ms** | 102.8 ms |\n| `main` + this change | 2.0 ms | 2.7 ms |\n\n`git bisect` points to 2de9b55 (#10500).\n\n### Heartbeats\nA worker with `broker_heartbeat=10` and this change, idle for 110 s, had no missed heartbeats on RabbitMQ and ran tasks normally afterwards.\n\n### Tests\n`test_synloop::test_setup_dispatcher_heartbeat` now expects `drain_events(timeout=0.001)`. It fails without the change.",
+  "test_files": [
+    "t/unit/worker/test_loops.py"
+  ],
+  "fail_to_pass": [
+    "t/unit/worker/test_loops.py::test_synloop::test_setup_dispatcher_heartbeat"
+  ],
+  "pass_to_pass": [
+    "t/unit/worker/test_loops.py::test_synloop::test_heartbeat_error",
+    "t/unit/worker/test_loops.py::test_synloop::test_dispatcher_heartbeat_error",
+    "t/unit/worker/test_loops.py::test_synloop::test_no_connection",
+    "t/unit/worker/test_loops.py::test_synloop::test_ignores_socket_errors_when_closed",
+    "t/unit/worker/test_loops.py::test_synloop::test_dispatcher_drain_error_when_running",
+    "t/unit/worker/test_loops.py::test_synloop::test_updates_qos_when_changed"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 11156: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

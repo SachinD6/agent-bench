@@ -1,0 +1,26 @@
+{
+  "id": "openai-agents-python__pr-6674",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6674",
+  "base_commit": "3dda7ef40e52afaa0c5a5e74e52c64ef8451feea",
+  "fix_commit": "e571a63c2caff0377e3828757689f9396247ae30",
+  "merged_at": "2026-12-11T19:58:49Z",
+  "issue_text": "### Summary\n\nWhen a Realtime frame contained invalid JSON, the parser exception kept the original frame even with model data logging disabled. Listeners could still read the frame from the error event.\n\nWith redaction enabled, listeners now receive a fresh `JSONDecodeError` with the parser message, an empty document and offset zero. The original position and traceback are unavailable in that mode. Enabling model data logging preserves the original exception.\n\n### Test plan\n\nRan 162 focused tests. They check the error delivered to listeners for text and binary frames under both logging settings.\n\nThe local Python verification suite passed 13,905 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/realtime/test_openai_realtime.py"
+  ],
+  "fail_to_pass": [
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_malformed_frame_diagnostics_respect_model_data_redaction"
+  ],
+  "pass_to_pass": [
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_raw_event_preserves_null_previous_item_id",
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_handle_malformed_json_logs_error_continues",
+    "tests/realtime/test_openai_realtime.py::TestConnectionLifecycle::test_session_update_disable_turn_detection",
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_handle_invalid_event_schema_logs_error",
+    "tests/realtime/test_openai_realtime.py::TestConnectionLifecycle::test_connect_already_connected_assertion",
+    "tests/realtime/test_openai_realtime.py::TestEventHandlingRobustness::test_handle_invalid_event_schema_redacts_event_from_logs"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6674: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

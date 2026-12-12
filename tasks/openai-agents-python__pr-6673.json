@@ -1,0 +1,32 @@
+{
+  "id": "openai-agents-python__pr-6673",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6673",
+  "base_commit": "ee9bb4af2107aaf6b12c7bd7b0f1a8cdd79a47c7",
+  "fix_commit": "693a278e5b027ff901f76092e7f1a1f5a620b635",
+  "merged_at": "2026-12-11T18:54:00Z",
+  "issue_text": "### Summary\n\nZIP extraction and TAR snapshot validation repeatedly hashed entire parent paths. This made validation expensive for deep directory trees.\n\nBoth paths now reuse the component index from TAR extraction. The index checks one part of the path at a time. It preserves the order of validation and the existing conflict errors without adding size or depth limits.\n\n### Test plan\n\nAll three tests that count validation work failed on the original code. The focused suite passed 145 tests with the new index. Seven compatibility cases also passed on the original code.\n\nThe local Python verification suite passed 13,910 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/sandbox/test_extract.py",
+    "tests/sandbox/test_tar_utils.py"
+  ],
+  "fail_to_pass": [
+    "tests/sandbox/test_extract.py::test_zip_validation_hashes_path_components_linearly",
+    "tests/sandbox/test_extract.py::test_extract_zip_accepts_repeated_and_late_directory_entries",
+    "tests/sandbox/test_extract.py::test_extract_zip_preserves_validation_error_order",
+    "tests/sandbox/test_tar_utils.py::test_snapshot_tar_validation_hashes_path_components_linearly",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_accepts_repeated_and_late_directory_entries",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_preserves_validation_error_order"
+  ],
+  "pass_to_pass": [
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_rejects_absolute_symlink_target_in_strict_mode",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_rejects_member_under_non_directory_member",
+    "tests/sandbox/test_extract.py::test_extract_zip_writes_archive_and_unpacks_contents",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_rejects_parent_escape_symlink_target_in_strict_mode",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_rejects_windows_separator_member_paths",
+    "tests/sandbox/test_tar_utils.py::test_validate_tar_bytes_allows_internal_symlink_target_in_strict_mode"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6673: 2 source file(s), 6 fail-to-pass test(s).",
+  "validated": true
+}

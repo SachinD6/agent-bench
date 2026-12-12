@@ -1,0 +1,28 @@
+{
+  "id": "celery__pr-11147",
+  "repo": "celery/celery",
+  "pr_url": "https://github.com/celery/celery/pull/11147",
+  "base_commit": "6b3b7cbaf99a5386583c0cbcf4497845c753ae34",
+  "fix_commit": "13d88ca82fcc96c6084394b1ca65a7990b428ffa",
+  "merged_at": "2026-11-28T09:06:02Z",
+  "issue_text": "## Description\n\nRefs #9318.\n\nWhen a task raises `SystemExit` or `KeyboardInterrupt`, `build_tracer` re-raises it, and `apply_target` reports the exit as a `WorkerLostError`. The failure went to the request's success callback as a bare `ExceptionInfo`. `Request.on_success` unpacks a `(failed, retval, runtime)` tuple, so it raised `TypeError` before `task_ready()` ran. The request stayed in `state.active_requests` and `state.requests` forever.\n\nI reproduced this through a real worker on main:\n\n| Pool | Before |\n| --- | --- |\n| `solo` | Worker stops with `Unrecoverable error: TypeError`; request left in `active_requests` |\n| `threads` | Worker keeps running; request stays in `active_requests`; `result.get()` times out |\n\n## What changes\n\n- `apply_target` now calls the success callback with a failed result tuple, `(1, ExceptionInfo(), 0.0)`. This is the same shape the tracer returns. `on_success` forwards it to `on_failure`, which runs `task_ready()` and records the `WorkerLostError` failure.\n- A new worker-level test starts real `solo` and `threads` workers, submits a task that raises `SystemExit`, then asserts that the request leaves the worker state and that the worker still runs later tasks.\n\n## Scope\n\nThis fixes the leak reached through `apply_target`. It does not by itself explain the #9318 reports where requests stay active for days, since those line up with broker connection errors.",
+  "test_files": [
+    "t/unit/concurrency/test_concurrency.py",
+    "t/unit/contrib/test_worker.py"
+  ],
+  "fail_to_pass": [
+    "t/unit/concurrency/test_concurrency.py::test_BasePool::test_apply_target__raises_BaseException",
+    "t/unit/contrib/test_worker.py::test_worker::test_SystemExit_task_leaves_no_active_request"
+  ],
+  "pass_to_pass": [
+    "t/unit/concurrency/test_concurrency.py::test_BasePool::test_apply_target__raises_WorkerTerminate",
+    "t/unit/contrib/test_worker.py::test_worker::test_start_worker_with_exception",
+    "t/unit/concurrency/test_concurrency.py::test_BasePool::test_apply_target__raises_WorkerShutdown",
+    "t/unit/concurrency/test_concurrency.py::test_BasePool::test_apply_target__raises_BaseException_raises_else",
+    "t/unit/contrib/test_worker.py::test_worker::test_start_worker",
+    "t/unit/concurrency/test_concurrency.py::test_BasePool::test_apply_target__raises"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 11147: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

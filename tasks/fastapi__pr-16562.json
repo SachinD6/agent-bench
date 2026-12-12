@@ -1,0 +1,32 @@
+{
+  "id": "fastapi__pr-16562",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16562",
+  "base_commit": "43f46fb14feeee78f4077a55eb3f95f792b7cd9d",
+  "fix_commit": "bd4d5705d573c8c59c37b46b313a1849229176fe",
+  "merged_at": "2026-10-21T07:43:58Z",
+  "issue_text": "\ud83d\udc1b Respect model alias settings for query, header, and cookie parameters\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_header_cookie_alias_choices.py",
+    "tests/test_query_alias_choices.py",
+    "tests/test_request_param_model_by_alias.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_header_cookie_alias_choices.py::test_header_model_name_fallback",
+    "tests/test_header_cookie_alias_choices.py::test_cookie_model_name_fallback",
+    "tests/test_query_alias_choices.py::test_model_list_populated_by_name",
+    "tests/test_query_alias_choices.py::test_model_can_disable_validation_by_alias",
+    "tests/test_request_param_model_by_alias.py::test_openapi_with_validation_by_alias_disabled"
+  ],
+  "pass_to_pass": [
+    "tests/test_request_param_model_by_alias.py::test_cookie_model_with_alias_by_name",
+    "tests/test_header_cookie_alias_choices.py::test_unmatched_path_alias_choices_preserve_parameter_name",
+    "tests/test_request_param_model_by_alias.py::test_header_model_with_alias_by_name",
+    "tests/test_header_cookie_alias_choices.py::test_openapi",
+    "tests/test_query_alias_choices.py::test_empty_string_alias",
+    "tests/test_request_param_model_by_alias.py::test_query_model_with_alias_by_name"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16562: 1 source file(s), 5 fail-to-pass test(s).",
+  "validated": true
+}

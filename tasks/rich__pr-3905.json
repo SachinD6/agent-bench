@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3905",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3905",
+  "base_commit": "22b26678419dcb1c13fedda9c98faec022774940",
+  "fix_commit": "fe55a131c2780fa856464ad04d7d6dc8a1079b72",
+  "merged_at": "2026-01-23T10:36:23Z",
+  "issue_text": "Don't output extraneous blank line when progress display is disabled\n\n## Type of changes\n\n## AI?\n\nAI generated PRs may be accepted, but only if @willmcgugan has responded on an issue or discussion.\n\n## Checklist\n\n## Description\n\nWhen creating a `Progress` with `disabled=True`, it still outputs a blank line on non interactive consoles. This PR adds an `if not self.disable` to the `stop` function, symmetrically to the `start` function.\n\n**Important:** Link to an issue or discussion regarding these changes.\n\nhttps://github.com/Textualize/rich/issues/110",
+  "test_files": [
+    "tests/test_progress.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_progress.py::test_no_output_if_progress_is_disabled_non_interactive"
+  ],
+  "pass_to_pass": [
+    "tests/test_progress.py::test_no_output_if_progress_is_disabled",
+    "tests/test_progress.py::test_open",
+    "tests/test_progress.py::test_live_is_not_started_if_progress_is_disabled",
+    "tests/test_progress.py::test_live_is_started_if_progress_is_enabled",
+    "tests/test_progress.py::test_open_text_mode",
+    "tests/test_progress.py::test_wrap_file"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3905: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

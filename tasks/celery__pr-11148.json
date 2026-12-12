@@ -1,0 +1,28 @@
+{
+  "id": "celery__pr-11148",
+  "repo": "celery/celery",
+  "pr_url": "https://github.com/celery/celery/pull/11148",
+  "base_commit": "1dec7cdec770cf8110d68daae95c0561de3e8159",
+  "fix_commit": "ebf4be58dd386e246b02b6424ceea8a9a565c83b",
+  "merged_at": "2026-11-22T13:40:17Z",
+  "issue_text": "Fixes #11139\n\nSince #10535, `Request._eta_timer_entry` points to the timer `Entry` returned by `call_at()`, and that entry's `args` contain the request. So request \u2192 entry \u2192 request is a cycle: once an ETA/countdown task is done, the request and its message body stay in memory until a full GC pass. With big task arguments and a large heap that adds up quickly, which is what the issue reports.\n\nI changed it to keep a `weakref.ref` to the entry instead, in both branches in `strategy.py` (plain ETA and rate-limited), and `Consumer.on_close()` now calls the ref before cancelling. This is safe because the timer's own queue already holds the entry until it fires or is cancelled, so cancelling on connection loss and `query_task` still work. I went with this over clearing the attribute in the callbacks because the threaded timer can fire before `strategy.py` has assigned the attribute, which would leave the cycle in place.\n\nI also ran the repro from the issue (Redis 7, solo pool, 200 countdown tasks, Python 3.12). On an idle worker the probe reports 2 live requests and `gc.collect()` freeing 30017 objects on main, and 1 live request and 0 freed with this branch.\n\nOne thing to be aware of: this relies on the timer keeping the entry alive, which is true for the timers Celery ships. A custom timer that doesn't would make `on_close()` skip the cancel.\n\nDrafted with help from an AI assistant; I reviewed and understand the change.",
+  "test_files": [
+    "t/unit/worker/test_consumer.py",
+    "t/unit/worker/test_strategy.py"
+  ],
+  "fail_to_pass": [
+    "t/unit/worker/test_consumer.py::test_Consumer::test_on_close_cancels_pending_timer_entry_for_scheduled_requests",
+    "t/unit/worker/test_strategy.py::test_default_strategy_proto2::test_eta_request_freed_without_gc_after_timer_fires"
+  ],
+  "pass_to_pass": [
+    "t/unit/worker/test_consumer.py::test_Consumer::test_on_close_purges_scheduled_requests_from_requests_dict",
+    "t/unit/worker/test_consumer.py::test_Consumer::test_on_close_logs_and_continues_if_timer_cancel_raises",
+    "t/unit/worker/test_strategy.py::test_default_strategy_proto2::test_eta_task_timer_entry_attached_before_scheduled_visible",
+    "t/unit/worker/test_consumer.py::test_Consumer::test_on_close_purges_orphan_reservations_from_requests_dict",
+    "t/unit/worker/test_consumer.py::test_Consumer::test_on_close_keeps_running_task_that_is_also_scheduled",
+    "t/unit/worker/test_strategy.py::test_default_strategy_proto2::test_eta_task_registers_request_in_state"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 11148: 3 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

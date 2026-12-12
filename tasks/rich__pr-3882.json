@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3882",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3882",
+  "base_commit": "12eeb42c96a7a953865b19da204dea6fe658713b",
+  "fix_commit": "abd5a2afc41ff1196fe4d901b8784bb08acf3140",
+  "merged_at": "2026-01-23T11:48:30Z",
+  "issue_text": "## Type of changes\n\n## Checklist\n\n## Description\n\nPromptBase.on_validate_error() should explicitly ask for markup in case the console passed to it has markup disabled globally.\n\nFixes #3881.",
+  "test_files": [
+    "tests/test_prompt.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_prompt.py::test_prompt_confirm_markup"
+  ],
+  "pass_to_pass": [
+    "tests/test_prompt.py::test_prompt_confirm_default",
+    "tests/test_prompt.py::test_prompt_confirm_yes",
+    "tests/test_prompt.py::test_prompt_confirm_no",
+    "tests/test_prompt.py::test_prompt_int",
+    "tests/test_prompt.py::test_prompt_str_default",
+    "tests/test_prompt.py::test_prompt_str_case_insensitive"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3882: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,36 @@
+{
+  "id": "fastapi__pr-16560",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16560",
+  "base_commit": "b2ce629ace6bdd152d577e5f5e256a079ac1e4fd",
+  "fix_commit": "89317c7003d0cca25e56b5acbfc11aa2c1810e08",
+  "merged_at": "2026-10-21T07:13:30Z",
+  "issue_text": "\ud83d\udc1b Fix `AliasChoices` for path parameters\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_header_cookie_alias_choices.py",
+    "tests/test_path_alias_choices.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_header_cookie_alias_choices.py::test_unmatched_path_alias_choices_preserve_parameter_name",
+    "tests/test_path_alias_choices.py::test_dependency_alias_choices_follow_router_prefix",
+    "tests/test_path_alias_choices.py::test_invalid_value_uses_route_parameter_name",
+    "tests/test_path_alias_choices.py::test_selected_alias_preserves_constraints",
+    "tests/test_path_alias_choices.py::test_individual_path_alias_choices",
+    "tests/test_path_alias_choices.py::test_multiple_matching_choices_follow_declaration_order",
+    "tests/test_path_alias_choices.py::test_unmatched_choices_preserve_explicit_alias",
+    "tests/test_path_alias_choices.py::test_alias_path_extraction_is_unchanged",
+    "tests/test_path_alias_choices.py::test_websocket_dependency_uses_matching_alias",
+    "tests/test_path_alias_choices.py::test_openapi"
+  ],
+  "pass_to_pass": [
+    "tests/test_header_cookie_alias_choices.py::test_openapi",
+    "tests/test_header_cookie_alias_choices.py::test_cookie_model_name_fallback",
+    "tests/test_header_cookie_alias_choices.py::test_header_model_name_fallback",
+    "tests/test_header_cookie_alias_choices.py::test_cookie_model_preserves_unused_choice_as_extra",
+    "tests/test_header_cookie_alias_choices.py::test_header_model_unused_alias_choice_keeps_extra_value_shape",
+    "tests/test_header_cookie_alias_choices.py::test_header_model_fields_can_share_an_unused_alias_choice"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16560: 1 source file(s), 10 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,26 @@
+{
+  "id": "openai-agents-python__pr-6672",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6672",
+  "base_commit": "3dc1d83f8525523377bcc9111b7e2eddd10d7d66",
+  "fix_commit": "12d20b1b209e83dfc97873c0b49c273d5c7223f7",
+  "merged_at": "2026-12-11T19:58:04Z",
+  "issue_text": "### Summary\n\nThe demo loop printed agent messages, tool output and approval prompts directly to the terminal. A control character in those values could move the cursor or change what the user sees before approving a call.\n\nThe loop now shows those control characters as visible escapes. It preserves tabs and newlines. Only the displayed text changes. Tools, the runner and subsequent turns receive the original values.\n\n### Test plan\n\nRan 12 focused tests covering streamed and completed output, tool activity, approval prompts and the values passed to the application.\n\nThe local Python verification suite passed 13,903 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/test_repl.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_repl.py::test_run_demo_loop_displays_controls_without_changing_data"
+  ],
+  "pass_to_pass": [
+    "tests/test_repl.py::test_run_demo_loop_skips_empty_input",
+    "tests/test_repl.py::test_run_demo_loop_exits_on_eof",
+    "tests/test_repl.py::test_run_demo_loop_exits_during_tool_approval",
+    "tests/test_repl.py::test_run_demo_loop_resumes_with_handoff_context",
+    "tests/test_repl.py::test_run_demo_loop_resolves_tool_approvals",
+    "tests/test_repl.py::test_run_demo_loop_streaming"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6672: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

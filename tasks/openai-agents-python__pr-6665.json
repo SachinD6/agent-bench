@@ -1,0 +1,26 @@
+{
+  "id": "openai-agents-python__pr-6665",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6665",
+  "base_commit": "ee04853937bd969ad25e1139210708e16210287d",
+  "fix_commit": "dd3cd55dd59d562403375559b4b3090ca0d4c1b6",
+  "merged_at": "2026-12-11T07:18:14Z",
+  "issue_text": "This pull request fixes how local MCP tools pass structured results to the next model turn.\n\n### Summary\n\nWith `use_structured_content=True`, the SDK treated `0`, `0.0`, and `false` as missing and sent `\"[]\"` when the server returned no content blocks. The adapter now serializes these values as JSON. Empty containers and error results still fall back to content blocks.\n\n### Test plan\n\n- Confirmed all three runner regression cases fail on main and pass with the fix.\n- Verified integer and boolean results with a local MCP 2.3.0 stdio server and `ScriptedModel`.\n- Ran the MCP v2 compatibility suite and the full SDK verification stack.\n\n### Issue number\n\nFixes #6664",
+  "test_files": [
+    "tests/mcp/test_runner_calls_mcp.py"
+  ],
+  "fail_to_pass": [
+    "tests/mcp/test_runner_calls_mcp.py::test_runner_preserves_falsy_mcp_numeric_and_boolean_results"
+  ],
+  "pass_to_pass": [
+    "tests/mcp/test_runner_calls_mcp.py::test_runner_hooks_can_read_mcp_annotations",
+    "tests/mcp/test_runner_calls_mcp.py::test_runner_calls_mcp_tool",
+    "tests/mcp/test_runner_calls_mcp.py::test_mcp_input_guardrail_rejection_prevents_server_call",
+    "tests/mcp/test_runner_calls_mcp.py::test_mcp_output_guardrail_checks_converted_output_before_model_input",
+    "tests/mcp/test_runner_calls_mcp.py::test_runner_asserts_when_mcp_tool_not_found",
+    "tests/mcp/test_runner_calls_mcp.py::test_runner_works_with_multiple_mcp_servers"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6665: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

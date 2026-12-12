@@ -1,0 +1,28 @@
+{
+  "id": "prefect__pr-24370",
+  "repo": "PrefectHQ/prefect",
+  "pr_url": "https://github.com/PrefectHQ/prefect/pull/24370",
+  "base_commit": "dd137e19dbc0b3aba889156dec80d2af78dd4d23",
+  "fix_commit": "82a21aa443b17fda8afe2bfd280637a2543b32f3",
+  "merged_at": "2026-12-11T20:40:35Z",
+  "issue_text": "This PR adds `\"504 Gateway Timeout\"` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py` so Docker image builds retry on transient gateway timeout errors from container registries.\n\n<details>\n<summary>Details</summary>\n\n### Root Cause\n`integration-tests/test_docker_deploy.py::test_docker_deploy` failed on `main` in [workflow run 48867110107](https://github.com/PrefectHQ/prefect/actions/runs/48867110107) with:\n\n```\nprefect.utilities.dockerutils.BuildError: unknown: failed to resolve reference \"docker.io/prefecthq/prefect:3-latest\": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 504 Gateway Timeout\n```\n\n`build_image` and `buildx_build_image` retry transient registry errors matched by `_is_transient_build_error`, which checks `_TRANSIENT_ERROR_PATTERNS`. That tuple included HTTP 500, 502, and 503 errors, but it did not include `\"504 Gateway Timeout\"`. Because of this omission, the build failed immediately on the first attempt without retrying.\n\n### Changes\n- Add `\"504 Gateway Timeout\"` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py`.\n- Add unit tests in `tests/utilities/test_dockerutils.py` for `_is_transient_build_error` and `build_image` retry behavior on `504 Gateway Timeout` and non-transient errors.\n\n</details>\n\n### Checklist\n\nLink to Devin session: https://app.devin.ai/sessions/beacc2af4f504513af33bc61c1976c8a\nOpen in Devin Desktop: https://app.devin.ai/desktop/session/beacc2af4f504513af33bc61c1976c8a?variant=devin",
+  "test_files": [
+    "tests/utilities/test_dockerutils.py"
+  ],
+  "fail_to_pass": [
+    "tests/utilities/test_dockerutils.py::test_is_transient_build_error",
+    "tests/utilities/test_dockerutils.py::test_build_image_retries_on_504_gateway_timeout",
+    "tests/utilities/test_dockerutils.py::test_build_image_does_not_retry_non_transient_error"
+  ],
+  "pass_to_pass": [
+    "tests/utilities/test_dockerutils.py::TestImageBuilderEncoding::test_build_writes_utf8_dockerfile_under_ascii_locale",
+    "tests/utilities/test_dockerutils.py::TestImageBuilderEncoding::test_write_text_writes_utf8_under_ascii_locale",
+    "tests/utilities/test_dockerutils.py::TestImageBuilderEncoding::test_write_text_writes_utf8",
+    "tests/utilities/test_dockerutils.py::test_get_prefect_image_name_dev_build_suppresses_git_stderr_and_falls_back",
+    "tests/utilities/test_dockerutils.py::test_get_prefect_image_name_prod_build_does_not_invoke_git",
+    "tests/utilities/test_dockerutils.py::test_get_prefect_image_name_no_stderr_outside_git_repo"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 24370: 1 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

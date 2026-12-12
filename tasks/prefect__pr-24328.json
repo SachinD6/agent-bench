@@ -1,0 +1,28 @@
+{
+  "id": "prefect__pr-24328",
+  "repo": "PrefectHQ/prefect",
+  "pr_url": "https://github.com/PrefectHQ/prefect/pull/24328",
+  "base_commit": "477dff682c3326c303a8ad8843a2c1476fbf0d9b",
+  "fix_commit": "7f84c589a63ac88571db5e369af9f9bbef63a594",
+  "merged_at": "2026-12-11T16:03:11Z",
+  "issue_text": "closes https://github.com/PrefectHQ/prefect/issues/9317\n\nThis PR deprecates `return_state` on `Task.submit` and keeps it supported for direct task calls and `Task.map`. It also updates the submit docstring and generated API reference examples so they no longer recommend the blocking submit form.\n\nThe deprecation points users to submit without `return_state`, then call `wait()` and inspect the future's `state`. Focused tests cover sync and async submit calls, mapped task state behavior, and cache-key handling.\n\n### Checklist\n\n  - If no issue exists and your change is not a small fix, please [create an issue](https://github.com/PrefectHQ/prefect/issues/new/choose) first.",
+  "test_files": [
+    "tests/test_tasks.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_tasks.py::TestTaskSubmit::test_sync_task_with_return_state_true",
+    "tests/test_tasks.py::TestTaskSubmit::test_async_task_with_return_state_true",
+    "tests/test_tasks.py::TestTaskCaching::test_cache_key_fn_receives_resolved_futures"
+  ],
+  "pass_to_pass": [
+    "tests/test_tasks.py::TestTaskSubmit::test_sync_task_submitted_inside_sync_flow",
+    "tests/test_tasks.py::TestTaskSubmit::test_async_task_submitted_inside_async_flow",
+    "tests/test_tasks.py::TestTaskSubmit::test_raises_outside_of_flow",
+    "tests/test_tasks.py::TestTaskCaching::test_cache_key_fn_receives_context",
+    "tests/test_tasks.py::TestTaskSubmit::test_sync_task_submitted_inside_async_flow",
+    "tests/test_tasks.py::TestTaskCaching::test_cache_key_fn_arg_inputs_are_stable"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 24328: 2 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

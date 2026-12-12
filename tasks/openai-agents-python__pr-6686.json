@@ -1,0 +1,29 @@
+{
+  "id": "openai-agents-python__pr-6686",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6686",
+  "base_commit": "87e519db951839b0fb7e77215201e3adc72da8fe",
+  "fix_commit": "653e1f6f33e843726450c7d51d7265d1c354b879",
+  "merged_at": "2026-12-11T23:48:44Z",
+  "issue_text": "### Summary\n\nA Blaxel sandbox could attach a writable Drive even when the caller set `drive_read_only=True`. Both initial attachment and snapshot restore now pass the requested mode to the provider.\n\nIf the client cannot request read-only access, reports a writable mount for that request, or returns an explicit failure, the SDK raises `MountConfigError`. It never retries the request with write access. The default writable path keeps the original three-argument call.\n\n### Test plan\n\nAll 296 focused tests passed. They cover activation, restore, writable defaults, unsupported clients, and failures reported through typed and dictionary responses. I exercised Blaxel 0.2.50 and 0.4.22 with a synthetic transport. I did not use a live Blaxel account.\n\nThe full local verification suite passed 14,003 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+  "test_files": [
+    "tests/extensions/sandbox/test_blaxel.py"
+  ],
+  "fail_to_pass": [
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_drive_mode_survives_manifest_roundtrip",
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_drive_mode_with_legacy_client",
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_drive_rejects_provider_failure",
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_read_only_drive_rejects_explicit_writable_response"
+  ],
+  "pass_to_pass": [
+    "tests/extensions/sandbox/test_blaxel.py::TestCoerceExecTimeout::test_negative_returns_small_positive",
+    "tests/extensions/sandbox/test_blaxel.py::TestCoerceExecTimeout::test_zero_returns_small_positive",
+    "tests/extensions/sandbox/test_blaxel.py::TestCoerceExecTimeout::test_positive_value_passthrough",
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_attach_drive_success",
+    "tests/extensions/sandbox/test_blaxel.py::TestCoerceExecTimeout::test_none_returns_default",
+    "tests/extensions/sandbox/test_blaxel.py::TestDriveMounts::test_attach_drive_error"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6686: 1 source file(s), 4 fail-to-pass test(s).",
+  "validated": true
+}

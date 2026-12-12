@@ -1,0 +1,30 @@
+{
+  "id": "celery__pr-11146",
+  "repo": "celery/celery",
+  "pr_url": "https://github.com/celery/celery/pull/11146",
+  "base_commit": "f8dee9dab00a040146fd7d4ab0f95f164a8d17ef",
+  "fix_commit": "6b3b7cbaf99a5386583c0cbcf4497845c753ae34",
+  "merged_at": "2026-11-28T08:45:53Z",
+  "issue_text": "## Description\n\nFixes #6794 (as invited by @auvipy in\n[#6794](https://github.com/celery/celery/issues/6794#issuecomment-7058546621)).\n\nWhen the iterable underlying a `regen()` raises a non-`StopIteration`\nexception mid-iteration, the `_regen` instance keeps `__done = False` but\nforgets the failure. Re-iterating then replays the cached elements **and\npulls again from the repeatable iterable**, yielding every already-yielded\nelement a second time, the duplication reported in the issue. This is\ntracked by the xfailing `test_partial_reconcretisation` (added by #6789).\n\n### What changes\n\n- `_regen` records the exception on the instance (`__error`) via a `__pull()`\n  helper used by **all three pull sites**: `__iter__()`, `__lookahead_consume()`\n  and the `data` property (whose `extend(self.__it)` had the same re-pull\n  behaviour: a mid-`extend` exception left a partial cache and a later access\n  re-extended, duplicating again).\n- Once an error is recorded, later iterations replay the cached prefix and\n  **re-raise the same exception** instead of pulling again.\n- The recorded exception keeps its original traceback. `__raise_if_errored()`\n  re-raises with `with_traceback()`, and `__iter__()` uses that helper, so\n  replays don't append frames to the same exception.\n- `test_partial_reconcretisation` is un-xfailed with assertions for the fixed\n  behaviour: cached elements are replayed, the same error is raised again, and\n  the instance is still not marked `done`.\n\n### Behaviour choice\n\nThe issue's \"Expected Behavior\" was left as *needs discussion*. Re-pulling is\nthe duplication bug itself, and silently stopping after the cache would turn a\nfailed pipeline into a partial success with no error, so this PR replays the\ncache and re-raises. If maintainers prefer `StopIteration` after the cached\nprefix instead, the change is a one-line switch in `__raise_if_errored()`.\n\nGenerator bases change behaviour on this error path too. A generator cannot be\npulled twice, so these bases never had the duplication bug. On main, after a\nmid-iteration error, re-iterating returns the cached prefix and marks the regen\ndone. With this PR it replays the prefix and re-raises the error. Celery uses\nthis path in `canvas.py`, for example `regen(give(t) for t in tasks)` and\n`regen(signature(t, app=app) for t in tasks)`. Re-raising is more honest, but a\nmaintainer should sign off on the choice.\n\n### Behaviour of non-error paths\n\nUnchanged: no exceptions means identical iteration, caching, `data` and `map()`\nbehaviour as before (verified by the full existing suites below).\n\n## Testing\n\n- `test_partial_reconcretisation` (un-xfailed) fails on unmodified `main` and\n  passes with the change, verified with the reverse-patch recipe from AGENTS.md.\n- `test_replayed_error_traceback_does_not_grow` replays three times and asserts\n  the extracted traceback length stays constant. It grew 8 to 12 before the fix.\n- `python -m pytest t/unit/utils t/unit/tasks/test_canvas.py` returns 1039\n  passed, 108 skipped (`canvas.py` is the main `regen()` consumer).\n- `pre-commit run` on the changed files passes all hooks.\n\nNot tested: integration/smoke (no broker involved, this is a pure\n`celery.utils.functional` behaviour change, exercised at unit level).",
+  "test_files": [
+    "t/unit/utils/test_functional.py"
+  ],
+  "fail_to_pass": [
+    "t/unit/utils/test_functional.py::test_regen::test_partial_reconcretisation",
+    "t/unit/utils/test_functional.py::test_regen::test_replayed_error_traceback_does_not_grow",
+    "t/unit/utils/test_functional.py::test_regen::test_getitem_after_mid_iteration_error",
+    "t/unit/utils/test_functional.py::test_regen::test_data_after_mid_iteration_error",
+    "t/unit/utils/test_functional.py::test_regen::test_data_concretises_without_error"
+  ],
+  "pass_to_pass": [
+    "t/unit/utils/test_functional.py::test_regen::test_length_hint_passthrough",
+    "t/unit/utils/test_functional.py::test_regen::test_repr",
+    "t/unit/utils/test_functional.py::test_regen::test_getitem_repeated",
+    "t/unit/utils/test_functional.py::test_regen::test_deque",
+    "t/unit/utils/test_functional.py::test_regen::test_done_does_not_lag",
+    "t/unit/utils/test_functional.py::test_regen::test_nonzero__empty_iter"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 11146: 1 source file(s), 5 fail-to-pass test(s).",
+  "validated": true
+}

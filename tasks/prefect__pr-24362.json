@@ -1,0 +1,27 @@
+{
+  "id": "prefect__pr-24362",
+  "repo": "PrefectHQ/prefect",
+  "pr_url": "https://github.com/PrefectHQ/prefect/pull/24362",
+  "base_commit": "45c86771a7d456f2656b5839fb049066be18c166",
+  "fix_commit": "fde635278c075dd3488e4fa1b6334ec61eeadcc6",
+  "merged_at": "2026-12-11T20:14:32Z",
+  "issue_text": "This PR makes a few small robustness and maintenance changes:\n\n- `src/prefect/locking/filesystem.py`: lock file reads, writes and expiry cleanup now stay within the configured lock directory, and keys that resolve outside it raise a `ValueError`. Nested keys inside the directory still work. Tests are in `tests/test_locking.py`.\n- `.github/workflows/k8s-integration-tests.yaml`: Krew is pinned to `v0.5.0` and its checksum is verified before install, instead of installing `latest`.\n- `docs/v3/get-started/github-quickstart.mdx`: the example now references Secret blocks only, instead of passing values on the command line.\n\n<details>\n<summary>Validation</summary>\n\n- `uv run pytest tests/test_locking.py`: 48 passed\n- ruff check/format and pre-commit on the changed files: passed\n- Ran the Krew install step locally: checksum OK, `GitTag v0.5.0`. The Kind integration tests were not run.\n- The docs change was not rendered locally.\n</details>\n\n### Checklist\n\n---\n\n<p><picture><source srcset=\"https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMvNmUwNGFiZmItZTdhZi00YjJhLTk0ZDYtNGNkYTMwNTJlZjI4IiwiaWF0IjoxNzk3MDE4NTM2LCJvcmdfaWQiOiJvcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMiLCJmaWxlbmFtZSI6ImJvdC1iYW5uZXIucG5nIn0.TqzSR1TYW99pnuXQuOeae_G4glLNkoUmfyQ64lMBabQ\"><img height=\"63\" alt=\"\" align=\"left\"></picture><strong><a href=\"https://app.devin.ai/bots/0e112dfae3d2429bab7a6139fce941be\">Security Bot</a> opened this PR for Alex</strong><br>\nImplemented in session <a href=\"https://app.devin.ai/sessions/864ffad090494f0cb6efb7e24cac0bd4\">Fix core Python and tooling SAST findings</a><br>\n<a href=\"https://app.devin.ai/review/PrefectHQ/prefect/pull/24362\">Review&nbsp;with&nbsp;Devin</a> \u00b7 <a href=\"https://app.devin.ai/desktop/session/864ffad090494f0cb6efb7e24cac0bd4?variant=devin\">Open&nbsp;in&nbsp;Devin&nbsp;Desktop</a></p>\n<br clear=\"left\">",
+  "test_files": [
+    "tests/test_locking.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_locking.py::TestFileSystemLockManager::test_rejects_lock_key_outside_directory",
+    "tests/test_locking.py::TestFileSystemLockManager::test_preserves_nested_lock_paths"
+  ],
+  "pass_to_pass": [
+    "tests/test_locking.py::TestFileSystemLockManager::test_acquire_lock",
+    "tests/test_locking.py::TestFileSystemLockManager::test_acquire_lock_async",
+    "tests/test_locking.py::TestFileSystemLockManager::test_acquire_lock_idempotent",
+    "tests/test_locking.py::TestFileSystemLockManager::test_write_to_key_with_different_lock_holder",
+    "tests/test_locking.py::TestFileSystemLockManager::test_acquire_lock_with_hold_timeout",
+    "tests/test_locking.py::TestFileSystemLockManager::test_write_to_key_with_same_lock_holder"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 24362: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

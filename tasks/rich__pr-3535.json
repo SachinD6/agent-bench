@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3535",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3535",
+  "base_commit": "0f2f51b872d14588de3a65968f5cdde6fb5694a3",
+  "fix_commit": "afcc5c5a957c75b325fd7cc45bd70b3ac6413ef4",
+  "merged_at": "2024-10-22T15:34:56Z",
+  "issue_text": "Fixes an issue with the regex used to select the fast path for strings with single-width characters.\n\nThis may have had a detrimental effect on performance for some operations.",
+  "test_files": [
+    "tests/test_cells.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_cells.py::test_is_single_cell_widths"
+  ],
+  "pass_to_pass": [
+    "tests/test_cells.py::test_chop_cells_mixed_width",
+    "tests/test_cells.py::test_chop_cells_double_width_boundary",
+    "tests/test_cells.py::test_chop_cells",
+    "tests/test_cells.py::test_set_cell_size_infinite",
+    "tests/test_cells.py::test_set_cell_size",
+    "tests/test_cells.py::test_cell_len_short_string"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3535: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

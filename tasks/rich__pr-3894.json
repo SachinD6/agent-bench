@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3894",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3894",
+  "base_commit": "ffc639a3738e79ad73d35db09a70c338b35045a6",
+  "fix_commit": "12eeb42c96a7a953865b19da204dea6fe658713b",
+  "merged_at": "2026-01-23T11:47:26Z",
+  "issue_text": "## Type of changes\n\n## Checklist\n\n## Description\n\nI discovered, that an object with an unusual `__qualname__` attribute (not a `str`, e.g. a descriptor) causes `inspect` to fail.\nThis can happen if an object is created this way intentionally, but I discovered it, when decorating a class with `@functools.lru_cache` which forwards the underlying attributes using a descriptor when it can't add the to it's `__dict__` because the class uses `__slots__`:\n\n```python\nfrom functools import lru_cache\nfrom rich import inspect\n\n@lru_cache\nclass Klaas:\n    __slots__ = (\"__qualname__\",)\n\nif __name__ == \"__main__\":\n    from rich.traceback import install\n\n    install()\n\n    inspect(Klaas.__qualname__)\n    inspect(Klaas, all=True)\n```\n\nI fixed it by checking the type of `__qualname__` falling back to `__name__` and if that isn't a `str` using the already provided fallback.",
+  "test_files": [
+    "tests/test_inspect.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_inspect.py::test_qualname_in_slots"
+  ],
+  "pass_to_pass": [
+    "tests/test_inspect.py::test_inspect_module_with_class",
+    "tests/test_inspect.py::test_can_handle_special_characters_in_docstrings",
+    "tests/test_inspect.py::test_inspect_swig_edge_case",
+    "tests/test_inspect.py::test_broken_call_attr",
+    "tests/test_inspect.py::test_object_types_mro",
+    "tests/test_inspect.py::test_object_types_mro_as_strings"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3894: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

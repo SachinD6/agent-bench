@@ -1,0 +1,23 @@
+{
+  "id": "fastapi__pr-16579",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16579",
+  "base_commit": "3c0103a832b5ae46286ccca88678b0e5a455ba92",
+  "fix_commit": "c059fbf0f2884ef61252649538c58f9b92fc5f62",
+  "merged_at": "2026-10-21T17:31:35Z",
+  "issue_text": "\ud83d\udc1b Preserve form media types in OpenAPI\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_request_body_parameters_media_type.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_request_body_parameters_media_type.py::test_form_parameter_media_types",
+    "tests/test_request_body_parameters_media_type.py::test_form_model_media_type",
+    "tests/test_request_body_parameters_media_type.py::test_file_media_type_takes_precedence_over_form_media_type"
+  ],
+  "pass_to_pass": [
+    "tests/test_request_body_parameters_media_type.py::test_openapi_schema"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16579: 1 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

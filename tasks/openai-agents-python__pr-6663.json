@@ -1,0 +1,35 @@
+{
+  "id": "openai-agents-python__pr-6663",
+  "repo": "openai/openai-agents-python",
+  "pr_url": "https://github.com/openai/openai-agents-python/pull/6663",
+  "base_commit": "89032bf334b6da623c6fee9ac66f2656342d996c",
+  "fix_commit": "2845df2c34cf33afbe35e5918b241dd5c2b7c131",
+  "merged_at": "2026-12-11T04:27:56Z",
+  "issue_text": "This pull request fixes a retry path that could repeat a hosted MCP operation when the response was lost. Both Runner modes now check the resolved tools and filtered input for a hosted MCP tool or an `mcp_approval_response`, even without a conversation or response ID.\n\nFor these requests, the SDK disables automatic OpenAI client retries and the `conversation_locked` fallback. A timeout, an HTTP status alone, or an unrelated exception cannot authorize replay. The existing policy can still retry a provider-confirmed safe failure or explicitly accept a provider-marked unsafe failure on a non-streamed request without a local side-effect veto. WebSocket recovery before sending remains available.\n\n### Test plan\n\n- Verified request counts with mocked HTTP and WebSocket transports, including approval resume, input filtering, safe retries, and ambiguous failures.\n- Passed 730 focused tests and the full verification script with 13,638 tests passed and 96 skipped.\n\n### Issue number\n\nRelated to openai/openai-agents-js#2711.",
+  "test_files": [
+    "tests/models/test_model_retry.py",
+    "tests/models/test_openai_responses.py"
+  ],
+  "fail_to_pass": [
+    "tests/models/test_model_retry.py::test_hosted_mcp_replay_requires_evidence",
+    "tests/models/test_model_retry.py::test_hosted_mcp_replay_uses_filtered_approval_input",
+    "tests/models/test_model_retry.py::test_hosted_mcp_approval_resume_does_not_replay_on_conversation_locked",
+    "tests/models/test_model_retry.py::test_hosted_mcp_resume_uses_only_current_retry_header",
+    "tests/models/test_model_retry.py::test_hosted_mcp_does_not_repeat_http_request",
+    "tests/models/test_model_retry.py::test_stateful_http_retry_advice_for_hosted_mcp",
+    "tests/models/test_openai_responses.py::test_hosted_mcp_approval_retries_only_before_websocket_send",
+    "tests/models/test_openai_responses.py::test_hosted_mcp_websocket_replays_post_send_disconnect_with_explicit_approval",
+    "tests/models/test_openai_responses.py::test_hosted_mcp_websocket_ignores_unrelated_handshake_failure"
+  ],
+  "pass_to_pass": [
+    "tests/models/test_model_retry.py::test_get_openai_retry_advice_returns_none_for_non_retryable_status",
+    "tests/models/test_openai_responses.py::test_websocket_model_does_not_retry_after_pre_event_disconnect_once_request_sent",
+    "tests/models/test_model_retry.py::test_programmatic_request_requires_replay_approval_for_runner_retry",
+    "tests/models/test_openai_responses.py::test_websocket_model_does_not_retry_if_send_raises_after_writing_on_reused_connection",
+    "tests/models/test_model_retry.py::test_programmatic_request_disables_hidden_provider_retries",
+    "tests/models/test_model_retry.py::test_runner_counts_usage_from_retried_incomplete_response"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 6663: 6 source file(s), 9 fail-to-pass test(s).",
+  "validated": true
+}

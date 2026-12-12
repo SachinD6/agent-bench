@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3777",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3777",
+  "base_commit": "26af5f5eb4a499422f8294148c9165a517dd80ed",
+  "fix_commit": "3b70db5a2997de191f7db3e422dbe4da35ca1c95",
+  "merged_at": "2025-06-23T16:02:53Z",
+  "issue_text": "Adds a `TTY_INTERACTIVE` to disable things like progress bar / status spinners in CI\n\nThis adds to the new `TTY_COMPATIBLE` which enables styles even when the file is not technically a tty, as is the case in Github Actions. `TTY_INTERACTIVE=0` will remove superfluous animations and progress bars in the CI output.",
+  "test_files": [
+    "tests/test_console.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_console.py::test_tty_interactive"
+  ],
+  "pass_to_pass": [
+    "tests/test_console.py::test_capture_and_record",
+    "tests/test_console.py::test_tty_compatible",
+    "tests/test_console.py::test_brokenpipeerror",
+    "tests/test_console.py::test_reenable_highlighting",
+    "tests/test_console.py::test_force_color",
+    "tests/test_console.py::test_force_color_jupyter"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3777: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

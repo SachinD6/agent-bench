@@ -1,0 +1,29 @@
+{
+  "id": "fastapi__pr-16598",
+  "repo": "fastapi/fastapi",
+  "pr_url": "https://github.com/fastapi/fastapi/pull/16598",
+  "base_commit": "80c8742d141e67beaf747343405c8facf999bc0c",
+  "fix_commit": "f90d0369380a539c673b1bbbbd86535b8cdee746",
+  "merged_at": "2026-10-22T19:02:06Z",
+  "issue_text": "\ud83d\udc1b Fix OpenAPI schemas for standalone nullable form unions\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+  "test_files": [
+    "tests/test_forms_optional_unions.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_forms_optional_unions.py::test_nullable_union_without_default_is_required",
+    "tests/test_forms_optional_unions.py::test_unknown_fields",
+    "tests/test_forms_optional_unions.py::test_defaults_factories_and_validators",
+    "tests/test_forms_optional_unions.py::test_openapi"
+  ],
+  "pass_to_pass": [
+    "tests/test_forms_optional_unions.py::test_discriminator_errors",
+    "tests/test_forms_optional_unions.py::test_optional_union_in_dependency",
+    "tests/test_forms_optional_unions.py::test_branch_tags_and_before_validator",
+    "tests/test_forms_optional_unions.py::test_multipart_union",
+    "tests/test_forms_optional_unions.py::test_partial_and_empty_fields",
+    "tests/test_forms_optional_unions.py::test_supplied_union"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 16598: 1 source file(s), 4 fail-to-pass test(s).",
+  "validated": true
+}

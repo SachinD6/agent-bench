@@ -1,0 +1,26 @@
+{
+  "id": "rich__pr-3718",
+  "repo": "Textualize/rich",
+  "pr_url": "https://github.com/Textualize/rich/pull/3718",
+  "base_commit": "7d36119f8378b36129502c3281a7faffef837e02",
+  "fix_commit": "21b3800894f6a81d3f68a0e34796be67e3ccd39f",
+  "merged_at": "2025-06-24T12:18:52Z",
+  "issue_text": "Fix `Panel` title missing the panel background style.\n\nThis really just reverts the change in 7a38204. There's a history of issues related to the panel title styles, so I was careful to run all the examples in those issues to ensure there wasn't any regression.\n\nFixes #3569\n\n## Type of changes\n\n## Checklist",
+  "test_files": [
+    "tests/test_panel.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_panel.py::test_title_text_with_border_color",
+    "tests/test_panel.py::test_title_text_with_panel_background"
+  ],
+  "pass_to_pass": [
+    "tests/test_panel.py::test_title_text",
+    "tests/test_panel.py::test_render_size",
+    "tests/test_panel.py::test_fixed_width",
+    "tests/test_panel.py::test_console_width",
+    "tests/test_panel.py::test_render_panel"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3718: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}
