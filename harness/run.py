@@ -290,10 +290,16 @@ def _already_completed(
     db: sqlite3.Connection, spec: RunSpec, config_hash: str
 ) -> bool:
     row = db.execute(
-        "SELECT status FROM runs WHERE run_id = ? AND config_hash = ?",
+        "SELECT status, stop_reason FROM runs "
+        "WHERE run_id = ? AND config_hash = ?",
         (spec.run_id, config_hash),
     ).fetchone()
-    return row is not None and row["status"] == "completed"
+    # Error rows are retryable so a provider outage does not burn the grid.
+    return (
+        row is not None
+        and row["status"] == "completed"
+        and row["stop_reason"] != "error"
+    )
 
 
 RunOne = Callable[[RunSpec], Awaitable[RunOutcome]]

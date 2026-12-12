@@ -216,6 +216,50 @@ def test_execute_grid_resume_skips_completed(tmp_path):
     db.close()
 
 
+def test_execute_grid_retries_completed_error_rows(tmp_path):
+    db = init_db(tmp_path / "runs.sqlite")
+    config = _config(concurrency=1)
+    specs = _specs(1)
+    calls = []
+
+    async def flaky(spec):
+        calls.append(spec.task_id)
+        if len(calls) == 1:
+            return _outcome(
+                passed=False,
+                reason_code="no_patch",
+                stop_reason="error",
+                steps=1,
+                prompt_tokens=0,
+                completion_tokens=0,
+                cost_usd=0.0,
+                allowance_usd=0.0,
+            )
+        return _outcome()
+
+    first = _run(
+        specs,
+        run_one=flaky,
+        tracker=BudgetTracker(cap_usd=10.0),
+        db=db,
+        config=config,
+    )
+    assert first["completed"] == 1
+
+    second = _run(
+        specs,
+        run_one=flaky,
+        tracker=BudgetTracker(cap_usd=10.0),
+        db=db,
+        config=config,
+    )
+    assert len(calls) == 2
+    assert second["completed"] == 1
+    assert second["skipped_completed"] == 0
+    assert _rows(db)[0]["stop_reason"] == "submitted"
+    db.close()
+
+
 def test_execute_grid_budget_cap_skips_remaining_specs(tmp_path):
     db = init_db(tmp_path / "runs.sqlite")
     tracker = BudgetTracker(cap_usd=0.05)
