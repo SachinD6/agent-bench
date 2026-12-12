@@ -1,1409 +1,2600 @@
 {
-  "generated_at": "2026-12-12T10:30:19.741391+00:00",
-  "headline": {
-    "n_runs": 120,
-    "n_tasks": 30,
-    "n_models": 4,
-    "overall_passed": 32,
-    "overall_pass_rate": 0.26666666666666666,
-    "overall_ci_low": 0.19568455046725242,
-    "overall_ci_high": 0.352124393861476,
-    "best_model": "qwen3.7-plus",
-    "total_list_cost": 5.89781048,
-    "total_billed": 0.0,
-    "total_allowance": 3.44543276,
-    "generated_at": "2026-12-12T10:30:19.384821+00:00"
+  "generated_at": "2026-12-12T16:44:21.247763+00:00",
+  "primary": {
+    "generated_at": "2026-12-12T16:39:45.528869+00:00",
+    "headline": {
+      "n_runs": 93,
+      "n_tasks": 31,
+      "n_models": 3,
+      "overall_passed": 27,
+      "overall_pass_rate": 0.2903225806451613,
+      "overall_ci_low": 0.2078540154433421,
+      "overall_ci_high": 0.3894259050067405,
+      "best_model": "glm-5.3-flash",
+      "total_list_cost": 0.42424,
+      "total_billed": 0.0,
+      "total_allowance": 0.32480695,
+      "generated_at": "2026-12-12T16:39:45.528869+00:00"
+    },
+    "by_model": [
+      {
+        "model": "glm-5.3-flash",
+        "n": 31,
+        "passed": 13,
+        "pass_rate": 0.41935483870967744,
+        "ci_low": 0.2641554306731223,
+        "ci_high": 0.5923373750463029,
+        "total_list_cost": 0.17565755000000005,
+        "total_billed": 0.0,
+        "total_allowance": 0.17565755000000005,
+        "cost_per_solved": 0.013512119230769235,
+        "avg_steps": 15.419354838709678,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 107.84981209677417,
+        "prompt_tokens": 2882621,
+        "completion_tokens": 50548
+      },
+      {
+        "model": "deepseek-v4.1-flash",
+        "n": 31,
+        "passed": 9,
+        "pass_rate": 0.2903225806451613,
+        "ci_low": 0.16095800156300613,
+        "ci_high": 0.4659232933074994,
+        "total_list_cost": 0.24858245,
+        "total_billed": 0.0,
+        "total_allowance": 0.1491494,
+        "cost_per_solved": 0.027620272222222225,
+        "avg_steps": 17.129032258064516,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 136.1777259032258,
+        "prompt_tokens": 5717608,
+        "completion_tokens": 231274
+      },
+      {
+        "model": "muse-ember-1.1-free",
+        "n": 31,
+        "passed": 5,
+        "pass_rate": 0.16129032258064516,
+        "ci_low": 0.07092624443365303,
+        "ci_high": 0.32634353958793266,
+        "total_list_cost": 0.0,
+        "total_billed": 0.0,
+        "total_allowance": 0.0,
+        "cost_per_solved": 0.0,
+        "avg_steps": 17.193548387096776,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 90.5688711935484,
+        "prompt_tokens": 8360912,
+        "completion_tokens": 267235
+      }
+    ],
+    "by_task": [
+      {
+        "task_id": "celery__pr-11146",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-28T08:45:53Z",
+        "pr_url": "https://github.com/celery/celery/pull/11146",
+        "issue_text": "## Description\n\nFixes #6794 (as invited by @auvipy in\n[#6794](https://github.com/celery/celery/issues/6794#issuecomment-7058546621)).\n\nWhen the iterable underlying a `regen()` raises a non-`StopIteration`\nexception mid-iteration, the `_regen` instance keeps `__done = False` but\nforgets the failure. Re-iterating then replays the cached elements **and\npulls again from the repeatable iterable**, yielding every already-yielded\nelement a second time, the duplication reported in the issue. This is\ntracked by the xfailing `test_partial_reconcretisation` (added by #6789).\n\n### What changes\n\n- `_regen` records the exception on the instance (`__error`) via a `__pull()`\n  helper used by **all three pull sites**: `__iter__()`, `__lookahead_consume()`\n  and the `data` property (whose `extend(self.__it)` had the same re-pull\n  behaviour: a mid-`extend` exception left a partial cache and a later access\n  re-extended, duplicating again).\n- Once an error is recorded, later iterations replay the cached prefix and\n  **re-raise the same exception** instead of pulling again.\n- The recorded exception keeps its original traceback. `__raise_if_errored()`\n  re-raises with `with_traceback()`, and `__iter__()` uses that helper, so\n  replays don't append frames to the same exception.\n- `test_partial_reconcretisation` is un-xfailed with assertions for the fixed\n  behaviour: cached elements are replayed, the same error is raised again, and\n  the instance is still not marked `done`.\n\n### Behaviour choice\n\nThe issue's \"Expected Behavior\" was left as *needs discussion*. Re-pulling is\nthe duplication bug itself, and silently stopping after the cache would turn a\nfailed pipeline into a partial success with no error, so this PR replays the\ncache and re-raises. If maintainers prefer `StopIteration` after the cached\nprefix instead, the change is a one-line switch in `__raise_if_errored()`.\n\nGenerator bases change behaviour on this error path too. A generator cannot be\npulled twice, so these bases never had the duplication bug. On main, after a\nmid-iteration error, re-iterating returns the cached prefix and marks the regen\ndone. With this PR it replays the prefix and re-raises the error. Celery uses\nthis path in `canvas.py`, for example `regen(give(t) for t in tasks)` and\n`regen(signature(t, app=app) for t in tasks)`. Re-raising is more honest, but a\nmaintainer should sign off on the choice.\n\n### Behaviour of non-error paths\n\nUnchanged: no exceptions means identical iteration, caching, `data` and `map()`\nbehaviour as before (verified by the full existing suites below).\n\n## Testing\n\n- `test_partial_reconcretisation` (un-xfailed) fails on unmodified `main` and\n  passes with the change, verified with the reverse-patch recipe from AGENTS.md.\n- `test_replayed_error_traceback_does_not_grow` replays three times and asserts\n  the extracted traceback length stays constant. It grew 8 to 12 before the fix.\n- `python -m pytest t/unit/utils t/unit/tasks/test_canvas.py` returns 1039\n  passed, 108 skipped (`canvas.py` is the main `regen()` consumer).\n- `pre-commit run` on the changed files passes all hooks.\n\nNot tested: integration/smoke (no broker involved, this is a pure\n`celery.utils.functional` behaviour change, exercised at unit level).",
+        "fail_to_pass_count": 5,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01948542
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00806234
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "celery__pr-11147",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-28T09:06:02Z",
+        "pr_url": "https://github.com/celery/celery/pull/11147",
+        "issue_text": "## Description\n\nRefs #9318.\n\nWhen a task raises `SystemExit` or `KeyboardInterrupt`, `build_tracer` re-raises it, and `apply_target` reports the exit as a `WorkerLostError`. The failure went to the request's success callback as a bare `ExceptionInfo`. `Request.on_success` unpacks a `(failed, retval, runtime)` tuple, so it raised `TypeError` before `task_ready()` ran. The request stayed in `state.active_requests` and `state.requests` forever.\n\nI reproduced this through a real worker on main:\n\n| Pool | Before |\n| --- | --- |\n| `solo` | Worker stops with `Unrecoverable error: TypeError`; request left in `active_requests` |\n| `threads` | Worker keeps running; request stays in `active_requests`; `result.get()` times out |\n\n## What changes\n\n- `apply_target` now calls the success callback with a failed result tuple, `(1, ExceptionInfo(), 0.0)`. This is the same shape the tracer returns. `on_success` forwards it to `on_failure`, which runs `task_ready()` and records the `WorkerLostError` failure.\n- A new worker-level test starts real `solo` and `threads` workers, submits a task that raises `SystemExit`, then asserts that the request leaves the worker state and that the worker still runs later tasks.\n\n## Scope\n\nThis fixes the leak reached through `apply_target`. It does not by itself explain the #9318 reports where requests stay active for days, since those line up with broker connection errors.",
+        "fail_to_pass_count": 2,
+        "passed_count": 2,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00462339
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00524464
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "celery__pr-11148",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-22T13:40:17Z",
+        "pr_url": "https://github.com/celery/celery/pull/11148",
+        "issue_text": "Fixes #11139\n\nSince #10535, `Request._eta_timer_entry` points to the timer `Entry` returned by `call_at()`, and that entry's `args` contain the request. So request \u2192 entry \u2192 request is a cycle: once an ETA/countdown task is done, the request and its message body stay in memory until a full GC pass. With big task arguments and a large heap that adds up quickly, which is what the issue reports.\n\nI changed it to keep a `weakref.ref` to the entry instead, in both branches in `strategy.py` (plain ETA and rate-limited), and `Consumer.on_close()` now calls the ref before cancelling. This is safe because the timer's own queue already holds the entry until it fires or is cancelled, so cancelling on connection loss and `query_task` still work. I went with this over clearing the attribute in the callbacks because the threaded timer can fire before `strategy.py` has assigned the attribute, which would leave the cycle in place.\n\nI also ran the repro from the issue (Redis 7, solo pool, 200 countdown tasks, Python 3.12). On an idle worker the probe reports 2 live requests and `gc.collect()` freeing 30017 objects on main, and 1 live request and 0 freed with this branch.\n\nOne thing to be aware of: this relies on the timer keeping the entry alive, which is true for the timers Celery ships. A custom timer that doesn't would make `on_close()` skip the cancel.\n\nDrafted with help from an AI assistant; I reviewed and understand the change.",
+        "fail_to_pass_count": 2,
+        "passed_count": 2,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01070141
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 18,
+            "list_cost": 0.00429329
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "celery__pr-11156",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-24T12:32:52Z",
+        "pr_url": "https://github.com/celery/celery/pull/11156",
+        "issue_text": "Fixes #11138\n\n## Description\n\nSince #10500 (5.7.0), `synloop` drains the event dispatcher connection after every cycle, using `_quick_drain`'s default 0.1 s timeout. That connection rarely has a frame, so each cycle waits the full 0.1 s. With `worker_prefetch_multiplier=1`, gevent/eventlet workers now take ~100 ms between messages.\n\nThis PR drains that connection with a 1 ms timeout. Not 0: on a non-blocking socket, py-amqp busy-loops until the rest of a partly received frame arrives (celery/py-amqp#492). The loop still cycles at least every 2 s (`connection.drain_events(timeout=2.0)`), so broker heartbeats on the dispatcher connection are still read. Prefork workers are unaffected: asynloop only calls `_quick_drain` once at startup, and that call is unchanged.\n\n### Reproduction\nRabbitMQ broker, Redis backend, `-P gevent -c 1`, `worker_prefetch_multiplier=1`, `task_acks_late=True`. 200 no-op tasks sent at once; gap between consecutive results' `date_done`:\n\n| version | median gap | p90 |\n|---|---|---|\n| 2de9b55^ (just before #10500) | 3.0 ms | 3.7 ms |\n| 5.7.0 | **101.3 ms** | 103.0 ms |\n| `main` (a2d470f19) | **101.4 ms** | 102.8 ms |\n| `main` + this change | 2.0 ms | 2.7 ms |\n\n`git bisect` points to 2de9b55 (#10500).\n\n### Heartbeats\nA worker with `broker_heartbeat=10` and this change, idle for 110 s, had no missed heartbeats on RabbitMQ and ran tasks normally afterwards.\n\n### Tests\n`test_synloop::test_setup_dispatcher_heartbeat` now expects `drain_events(timeout=0.001)`. It fails without the change.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 14,
+            "list_cost": 0.00431609
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 12,
+            "list_cost": 0.00327363
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 10,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "celery__pr-11167",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-28T08:27:25Z",
+        "pr_url": "https://github.com/celery/celery/pull/11167",
+        "issue_text": "`cmdline_config_parser` reports the setting name when a value fails to convert \u2014 except when the value carries an explicit `(type)` cast, which takes a branch three lines above the one that does it:\n\n```python\n            cast = re_type.match(value)\n            if cast:\n                type_ = cast.groups()[0]\n                type_ = override_types.get(type_, type_)\n                value = value[len(cast.group()):]\n                value = typemap[type_](value)          # <- no key in the message\n            else:\n                try:\n                    value = NAMESPACES[ns.lower()][key].to_python(value)\n                except ValueError as exc:\n                    # display key name in error message.\n                    raise ValueError(f'{ns_key!r}: {exc}') from exc\n```\n\nSo the two spellings of the same mistake produce different diagnostics:\n\n```console\n>>> loader.cmdline_config_parser(['broker.port=foobar'])\nValueError: 'broker_port': invalid literal for int() with base 10: 'foobar'\n\n>>> loader.cmdline_config_parser(['broker.port=(int)foobar'])\nValueError: invalid literal for int() with base 10: 'foobar'\n```\n\nThe second form is the one people reach for when they *do* want to be explicit about the type, and it's the one that tells them the least \u2014 on the command line (`celery worker --broker.port=(int)foobar`) and in `celery.conf` string overrides the setting name is exactly what's missing, and `invalid literal for int()` on its own doesn't say which of a dozen numeric settings is wrong. Note `override_types` means the cast can also be written as `(float)`/`(bool)`/any key of `typemap`, so this isn't limited to `int`.\n\nThe sibling's comment \u2014 \"display key name in error message\" \u2014 describes the intent of the whole function, so the cast branch is the one that was missed.\n\n## Fix\n\nWrap the cast in the same `try`, so both branches raise the same shape:\n\n```python\n                try:\n                    value = typemap[type_](value)\n                except ValueError as exc:\n                    # display key name in error message.\n                    raise ValueError(f'{ns_key!r}: {exc}') from exc\n```\n\n`KeyError` is deliberately left alone: `typemap[type_]` is only reached for a `(type)` that `re_type` matched, so an unknown name there is a programming error in `override_types`, not user input, and the existing behaviour of raising is unchanged.\n\n## Tests\n\nTwo cases in `t/unit/app/test_loaders.py`: the cast path with a bad value (`broker.port=(int)foobar` must mention `'broker_port'`) and the cast path with a good value (which must still actually cast, so the guard isn't papering over a broken branch).\n\n- Red, with only the tests added: `1 failed, 30 passed` (`DID NOT MATCH \"'broker_port': \"`)\n- Green: `31 passed`\n- Whole unit suite (`pytest t/unit`, no `--deselect` except the pytester one noted below): `5323 passed, 119 skipped, 2 xfailed, 0 failed` before, `5325 passed` after \u2014 the two extra are the new tests. `comm -3` of the FAILED/ERROR sets between the two trees is **empty**.\n  - `t/unit/contrib/test_pytest.py::test_pytest_celery_marker_registration` is deselected for this run only: it runs a nested pytest in-process, which leaves a `run_server` daemon thread behind and makes `t/unit/conftest.py`'s autouse `threads_not_lingering` teardown fail for every subsequent test. Without the deselect both trees show `38 failed, 5286 passed, 3160 errors` and `comm -3` is still empty; the 38 are `t/unit/backends/test_gcs.py` (`You must install google-cloud-firestore`), and installing `requirements/extras/gcs.txt` makes that file green.\n- 14 legal configurations across both branches and six namespaces (`broker`, `result`, `task`, `worker`, `beat`, `redis`), covering `bool`/`int`/`str`/`dict`: output byte-identical before and after. Three illegal inputs keep raising `ValueError`, only the message changes.\n- Lint at the pinned versions: `flake8 7.4.1` (+`flake8-docstrings`, `pydocstyle`), `isort 9.0.2 --check-only`, `pyupgrade 3.21.2 --py38-plus`, `codespell 2.4.3`, `mypy 2.4.0` \u2014 all clean on both trees, and `celery/loaders/base.py` reports the same 28 mypy errors before and after (pre-existing, and the file isn't in CI's mypy `files` list).\n\nTwo things I deliberately did not change: `typemap[type_]`'s `KeyError` (unreachable for user input \u2014 `re_type` only matches a known name) and a `(bool)` cast raising `TypeError` instead of `ValueError` (the sibling branch catches only `ValueError` too, so changing it would break the symmetry this PR is about).\n\n## AI disclosure\n\nWritten with an AI coding assistant (Claude), used to compare the two branches and run the before/after check. Reviewed by hand.",
+        "fail_to_pass_count": 2,
+        "passed_count": 3,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00312721
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00586301
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 10,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "celery__pr-11175",
+        "repo": "celery/celery",
+        "merged_at": "2026-11-29T06:19:27Z",
+        "pr_url": "https://github.com/celery/celery/pull/11175",
+        "issue_text": "## Description\n\nFixes https://github.com/celery/celery/issues/11174.\n\nThis PR skips empty groups when piping task signatures so the next task receives the previous task's result.",
+        "fail_to_pass_count": 2,
+        "passed_count": 1,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00922027
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 16,
+            "list_cost": 0.00454114
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16557",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-20T22:19:33Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16557",
+        "issue_text": "\ud83d\udc1b Fix `AliasChoices` extraction for form models\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 7,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.008997409999999999
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00591446
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16560",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-21T07:13:30Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16560",
+        "issue_text": "\ud83d\udc1b Fix `AliasChoices` for path parameters\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 10,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00514218
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00618694
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16562",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-21T07:43:58Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16562",
+        "issue_text": "\ud83d\udc1b Respect model alias settings for query, header, and cookie parameters\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 5,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00640754
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00629245
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16564",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-21T08:05:32Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16564",
+        "issue_text": "\ud83d\udc1b Fix validation error locations for form and file `AliasChoices`\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 6,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00923579
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00704831
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16579",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-21T17:31:35Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16579",
+        "issue_text": "\ud83d\udc1b Preserve form media types in OpenAPI\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 3,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00551172
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00820136
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "fastapi__pr-16598",
+        "repo": "fastapi/fastapi",
+        "merged_at": "2026-10-22T19:02:06Z",
+        "pr_url": "https://github.com/fastapi/fastapi/pull/16598",
+        "issue_text": "\ud83d\udc1b Fix OpenAPI schemas for standalone nullable form unions\n\n## AI Disclaimer\n\nMade with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.",
+        "fail_to_pass_count": 4,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00556712
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0048284
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6663",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T04:27:56Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6663",
+        "issue_text": "This pull request fixes a retry path that could repeat a hosted MCP operation when the response was lost. Both Runner modes now check the resolved tools and filtered input for a hosted MCP tool or an `mcp_approval_response`, even without a conversation or response ID.\n\nFor these requests, the SDK disables automatic OpenAI client retries and the `conversation_locked` fallback. A timeout, an HTTP status alone, or an unrelated exception cannot authorize replay. The existing policy can still retry a provider-confirmed safe failure or explicitly accept a provider-marked unsafe failure on a non-streamed request without a local side-effect veto. WebSocket recovery before sending remains available.\n\n### Test plan\n\n- Verified request counts with mocked HTTP and WebSocket transports, including approval resume, input filtering, safe retries, and ambiguous failures.\n- Passed 730 focused tests and the full verification script with 13,638 tests passed and 96 skipped.\n\n### Issue number\n\nRelated to openai/openai-agents-js#2711.",
+        "fail_to_pass_count": 9,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00961645
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01042741
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6665",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T07:18:14Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6665",
+        "issue_text": "This pull request fixes how local MCP tools pass structured results to the next model turn.\n\n### Summary\n\nWith `use_structured_content=True`, the SDK treated `0`, `0.0`, and `false` as missing and sent `\"[]\"` when the server returned no content blocks. The adapter now serializes these values as JSON. Empty containers and error results still fall back to content blocks.\n\n### Test plan\n\n- Confirmed all three runner regression cases fail on main and pass with the fix.\n- Verified integer and boolean results with a local MCP 2.3.0 stdio server and `ScriptedModel`.\n- Ran the MCP v2 compatibility suite and the full SDK verification stack.\n\n### Issue number\n\nFixes #6664",
+        "fail_to_pass_count": 1,
+        "passed_count": 1,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01065705
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0055362
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6669",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T08:00:20Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6669",
+        "issue_text": "This pull request fixes a bug that let UnixLocal commands keep modifying the workspace after callers cancelled `session.exec()`.\n\n### Summary\n\nKeep ownership of the subprocess during pipe setup and stop the live leader and its process group on cancellation. Close the local pipe readers and bound the wait for the direct child so detached jobs cannot delay cancellation indefinitely. Preserve the original `CancelledError` and its message across repeated cancellation.\n\nKeep command launch and timeout behavior intact. Cancellation skips an exited leader's old group. A command timeout still signals the group when a background child holds a pipe open after the shell exits.\n\n### Test plan\n\n- Reproduced both cancellation failures before the fix. Verified 11 focused cases on native macOS with Python 3.13, including concurrent commands, detached writers and cancellation immediately after timeout.\n- Ran the full verification script in the Codex sandbox. 13,804 tests passed and 106 were skipped.\n- Linux and uvloop were not exercised locally.\n\n### Issue number\n\nFixes #6519\n\n### Checks",
+        "fail_to_pass_count": 3,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00655754
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00952452
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6672",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T19:58:04Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6672",
+        "issue_text": "### Summary\n\nThe demo loop printed agent messages, tool output and approval prompts directly to the terminal. A control character in those values could move the cursor or change what the user sees before approving a call.\n\nThe loop now shows those control characters as visible escapes. It preserves tabs and newlines. Only the displayed text changes. Tools, the runner and subsequent turns receive the original values.\n\n### Test plan\n\nRan 12 focused tests covering streamed and completed output, tool activity, approval prompts and the values passed to the application.\n\nThe local Python verification suite passed 13,903 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01345266
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "submitted",
+            "steps": 14,
+            "list_cost": 0.00431997
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6673",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T18:54:00Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6673",
+        "issue_text": "### Summary\n\nZIP extraction and TAR snapshot validation repeatedly hashed entire parent paths. This made validation expensive for deep directory trees.\n\nBoth paths now reuse the component index from TAR extraction. The index checks one part of the path at a time. It preserves the order of validation and the existing conflict errors without adding size or depth limits.\n\n### Test plan\n\nAll three tests that count validation work failed on the original code. The focused suite passed 145 tests with the new index. Seven compatibility cases also passed on the original code.\n\nThe local Python verification suite passed 13,910 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 6,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.008373180000000001
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01029861
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6674",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T19:58:49Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6674",
+        "issue_text": "### Summary\n\nWhen a Realtime frame contained invalid JSON, the parser exception kept the original frame even with model data logging disabled. Listeners could still read the frame from the error event.\n\nWith redaction enabled, listeners now receive a fresh `JSONDecodeError` with the parser message, an empty document and offset zero. The original position and traceback are unavailable in that mode. Enabling model data logging preserves the original exception.\n\n### Test plan\n\nRan 162 focused tests. They check the error delivered to listeners for text and binary frames under both logging settings.\n\nThe local Python verification suite passed 13,905 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 1,
+        "passed_count": 1,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00618289
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 7,
+            "list_cost": 0.00147379
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6676",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T20:06:15Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6676",
+        "issue_text": "### Summary\n\nAfter an MCP server reconnected, the SDK used the first matching tool in the new listing. If the server listed that name twice, the order of the results determined which definition the SDK used.\n\nRecovery now checks the full listing before it dispatches the call. It rejects ambiguous matches for the requested name. A single match still goes through the existing validation, and duplicates for unrelated names do not block the call.\n\n### Test plan\n\nSix regression cases failed on the original code. The focused suite passed 68 tests and skipped one. It covers duplicates across pages, unrelated names and successful recovery.\n\nThe local Python verification suite passed 13,911 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00782601
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0070118
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6677",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T19:58:02Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6677",
+        "issue_text": "### Summary\n\nUnixLocal read its workspace fingerprint helper from a local file at execution time. Changes to that file could change what the shell ran.\n\nUnixLocal now passes the packaged script directly to the shell and supplies workspace arguments separately. The fingerprint algorithm and cache location stay the same. Remote sandboxes continue to use their installed helper.\n\n### Test plan\n\nThree regression checks failed before the fix. All five focused checks and 127 released API checks passed on Linux. Built a wheel from the source distribution, installed it offline and verified the packaged helper. Native macOS remains untested. A file lease fixture failed on the first full run and passed in isolation and on rerun.\n\nThe local Python verification suite passed 13,904 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 3,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00801322
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01109717
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6684",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T23:46:31Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6684",
+        "issue_text": "### Summary\n\nAfter #6674 removed malformed frames from JSON errors, the session iterator could still retain an earlier event in the traceback. An error handler could read previous model output even when model data logging was disabled.\n\nThe parser now marks the replacement `JSONDecodeError` as redacted. The session then clears the retained context through its existing redaction path. Callers that enable model data logging still receive the original diagnostics.\n\n### Test plan\n\nThe regression test first delivers a valid event, then a malformed frame. It reproduced the leak on `main` and now passes with both logging settings. All 171 focused tests passed.\n\nThe full local verification suite passed 13,977 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00807819
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00881839
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "openai-agents-python__pr-6686",
+        "repo": "openai/openai-agents-python",
+        "merged_at": "2026-12-11T23:48:44Z",
+        "pr_url": "https://github.com/openai/openai-agents-python/pull/6686",
+        "issue_text": "### Summary\n\nA Blaxel sandbox could attach a writable Drive even when the caller set `drive_read_only=True`. Both initial attachment and snapshot restore now pass the requested mode to the provider.\n\nIf the client cannot request read-only access, reports a writable mount for that request, or returns an explicit failure, the SDK raises `MountConfigError`. It never retries the request with write access. The default writable path keeps the original three-argument call.\n\n### Test plan\n\nAll 296 focused tests passed. They cover activation, restore, writable defaults, unsupported clients, and failures reported through typed and dictionary responses. I exercised Blaxel 0.2.50 and 0.4.22 with a synthetic transport. I did not use a live Blaxel account.\n\nThe full local verification suite passed 14,003 tests and skipped 66.\n\n### Issue number\n\nNo public issue.\n\n### Checks",
+        "fail_to_pass_count": 4,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0064948
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00526978
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "prefect__pr-24328",
+        "repo": "PrefectHQ/prefect",
+        "merged_at": "2026-12-11T16:03:11Z",
+        "pr_url": "https://github.com/PrefectHQ/prefect/pull/24328",
+        "issue_text": "closes https://github.com/PrefectHQ/prefect/issues/9317\n\nThis PR deprecates `return_state` on `Task.submit` and keeps it supported for direct task calls and `Task.map`. It also updates the submit docstring and generated API reference examples so they no longer recommend the blocking submit form.\n\nThe deprecation points users to submit without `return_state`, then call `wait()` and inspect the future's `state`. Focused tests cover sync and async submit calls, mapped task state behavior, and cache-key handling.\n\n### Checklist\n\n  - If no issue exists and your change is not a small fix, please [create an issue](https://github.com/PrefectHQ/prefect/issues/new/choose) first.",
+        "fail_to_pass_count": 3,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00533475
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0051746200000000004
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "prefect__pr-24362",
+        "repo": "PrefectHQ/prefect",
+        "merged_at": "2026-12-11T20:14:32Z",
+        "pr_url": "https://github.com/PrefectHQ/prefect/pull/24362",
+        "issue_text": "This PR makes a few small robustness and maintenance changes:\n\n- `src/prefect/locking/filesystem.py`: lock file reads, writes and expiry cleanup now stay within the configured lock directory, and keys that resolve outside it raise a `ValueError`. Nested keys inside the directory still work. Tests are in `tests/test_locking.py`.\n- `.github/workflows/k8s-integration-tests.yaml`: Krew is pinned to `v0.5.0` and its checksum is verified before install, instead of installing `latest`.\n- `docs/v3/get-started/github-quickstart.mdx`: the example now references Secret blocks only, instead of passing values on the command line.\n\n<details>\n<summary>Validation</summary>\n\n- `uv run pytest tests/test_locking.py`: 48 passed\n- ruff check/format and pre-commit on the changed files: passed\n- Ran the Krew install step locally: checksum OK, `GitTag v0.5.0`. The Kind integration tests were not run.\n- The docs change was not rendered locally.\n</details>\n\n### Checklist\n\n---\n\n<p><picture><source srcset=\"https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMvNmUwNGFiZmItZTdhZi00YjJhLTk0ZDYtNGNkYTMwNTJlZjI4IiwiaWF0IjoxNzk3MDE4NTM2LCJvcmdfaWQiOiJvcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMiLCJmaWxlbmFtZSI6ImJvdC1iYW5uZXIucG5nIn0.TqzSR1TYW99pnuXQuOeae_G4glLNkoUmfyQ64lMBabQ\"><img height=\"63\" alt=\"\" align=\"left\"></picture><strong><a href=\"https://app.devin.ai/bots/0e112dfae3d2429bab7a6139fce941be\">Security Bot</a> opened this PR for Alex</strong><br>\nImplemented in session <a href=\"https://app.devin.ai/sessions/864ffad090494f0cb6efb7e24cac0bd4\">Fix core Python and tooling SAST findings</a><br>\n<a href=\"https://app.devin.ai/review/PrefectHQ/prefect/pull/24362\">Review&nbsp;with&nbsp;Devin</a> \u00b7 <a href=\"https://app.devin.ai/desktop/session/864ffad090494f0cb6efb7e24cac0bd4?variant=devin\">Open&nbsp;in&nbsp;Devin&nbsp;Desktop</a></p>\n<br clear=\"left\">",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01817456
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00734093
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "prefect__pr-24370",
+        "repo": "PrefectHQ/prefect",
+        "merged_at": "2026-12-11T20:40:35Z",
+        "pr_url": "https://github.com/PrefectHQ/prefect/pull/24370",
+        "issue_text": "This PR adds `\"504 Gateway Timeout\"` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py` so Docker image builds retry on transient gateway timeout errors from container registries.\n\n<details>\n<summary>Details</summary>\n\n### Root Cause\n`integration-tests/test_docker_deploy.py::test_docker_deploy` failed on `main` in [workflow run 48867110107](https://github.com/PrefectHQ/prefect/actions/runs/48867110107) with:\n\n```\nprefect.utilities.dockerutils.BuildError: unknown: failed to resolve reference \"docker.io/prefecthq/prefect:3-latest\": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 504 Gateway Timeout\n```\n\n`build_image` and `buildx_build_image` retry transient registry errors matched by `_is_transient_build_error`, which checks `_TRANSIENT_ERROR_PATTERNS`. That tuple included HTTP 500, 502, and 503 errors, but it did not include `\"504 Gateway Timeout\"`. Because of this omission, the build failed immediately on the first attempt without retrying.\n\n### Changes\n- Add `\"504 Gateway Timeout\"` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py`.\n- Add unit tests in `tests/utilities/test_dockerutils.py` for `_is_transient_build_error` and `build_image` retry behavior on `504 Gateway Timeout` and non-transient errors.\n\n</details>\n\n### Checklist\n\nLink to Devin session: https://app.devin.ai/sessions/beacc2af4f504513af33bc61c1976c8a\nOpen in Devin Desktop: https://app.devin.ai/desktop/session/beacc2af4f504513af33bc61c1976c8a?variant=devin",
+        "fail_to_pass_count": 3,
+        "passed_count": 3,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 17,
+            "list_cost": 0.00376209
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 9,
+            "list_cost": 0.0016970099999999999
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 9,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3535",
+        "repo": "Textualize/rich",
+        "merged_at": "2024-10-22T15:34:56Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3535",
+        "issue_text": "Fixes an issue with the regex used to select the fast path for strings with single-width characters.\n\nThis may have had a detrimental effect on performance for some operations.",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01393047
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "submitted",
+            "steps": 11,
+            "list_cost": 0.00375255
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3718",
+        "repo": "Textualize/rich",
+        "merged_at": "2025-06-24T12:18:52Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3718",
+        "issue_text": "Fix `Panel` title missing the panel background style.\n\nThis really just reverts the change in 7a38204. There's a history of issues related to the panel title styles, so I was careful to run all the examples in those issues to ensure there wasn't any regression.\n\nFixes #3569\n\n## Type of changes\n\n## Checklist",
+        "fail_to_pass_count": 2,
+        "passed_count": 1,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00904493
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 13,
+            "list_cost": 0.00333176
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3777",
+        "repo": "Textualize/rich",
+        "merged_at": "2025-06-23T16:02:53Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3777",
+        "issue_text": "Adds a `TTY_INTERACTIVE` to disable things like progress bar / status spinners in CI\n\nThis adds to the new `TTY_COMPATIBLE` which enables styles even when the file is not technically a tty, as is the case in Github Actions. `TTY_INTERACTIVE=0` will remove superfluous animations and progress bars in the CI output.",
+        "fail_to_pass_count": 1,
+        "passed_count": 2,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00955849
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 18,
+            "list_cost": 0.00719821
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3882",
+        "repo": "Textualize/rich",
+        "merged_at": "2026-01-23T11:48:30Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3882",
+        "issue_text": "## Type of changes\n\n## Checklist\n\n## Description\n\nPromptBase.on_validate_error() should explicitly ask for markup in case the console passed to it has markup disabled globally.\n\nFixes #3881.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 9,
+            "list_cost": 0.00173362
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 5,
+            "list_cost": 0.00067393
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3894",
+        "repo": "Textualize/rich",
+        "merged_at": "2026-01-23T11:47:26Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3894",
+        "issue_text": "## Type of changes\n\n## Checklist\n\n## Description\n\nI discovered, that an object with an unusual `__qualname__` attribute (not a `str`, e.g. a descriptor) causes `inspect` to fail.\nThis can happen if an object is created this way intentionally, but I discovered it, when decorating a class with `@functools.lru_cache` which forwards the underlying attributes using a descriptor when it can't add the to it's `__dict__` because the class uses `__slots__`:\n\n```python\nfrom functools import lru_cache\nfrom rich import inspect\n\n@lru_cache\nclass Klaas:\n    __slots__ = (\"__qualname__\",)\n\nif __name__ == \"__main__\":\n    from rich.traceback import install\n\n    install()\n\n    inspect(Klaas.__qualname__)\n    inspect(Klaas, all=True)\n```\n\nI fixed it by checking the type of `__qualname__` falling back to `__name__` and if that isn't a `str` using the already provided fallback.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00861099
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 8,
+            "list_cost": 0.00209398
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      },
+      {
+        "task_id": "rich__pr-3905",
+        "repo": "Textualize/rich",
+        "merged_at": "2026-01-23T10:36:23Z",
+        "pr_url": "https://github.com/Textualize/rich/pull/3905",
+        "issue_text": "Don't output extraneous blank line when progress display is disabled\n\n## Type of changes\n\n## AI?\n\nAI generated PRs may be accepted, but only if @willmcgugan has responded on an issue or discussion.\n\n## Checklist\n\n## Description\n\nWhen creating a `Progress` with `disabled=True`, it still outputs a blank line on non interactive consoles. This PR adds an `if not self.disable` to the `stop` function, symmetrically to the `start` function.\n\n**Important:** Link to an issue or discussion regarding these changes.\n\nhttps://github.com/Textualize/rich/issues/110",
+        "fail_to_pass_count": 1,
+        "passed_count": 2,
+        "n_models": 3,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 5,
+            "list_cost": 0.00084501
+          },
+          {
+            "model": "glm-5.3-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 5,
+            "list_cost": 0.00086695
+          },
+          {
+            "model": "muse-ember-1.1-free",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0
+          }
+        ]
+      }
+    ]
   },
-  "by_model": [
-    {
-      "model": "qwen3.7-plus",
-      "n": 30,
-      "passed": 12,
-      "pass_rate": 0.4,
-      "ci_low": 0.24590628116801855,
-      "ci_high": 0.5767963974667754,
-      "total_list_cost": 0.8841616000000001,
+  "appendix": {
+    "generated_at": "2026-12-12T10:30:19.384821+00:00",
+    "headline": {
+      "n_runs": 120,
+      "n_tasks": 30,
+      "n_models": 4,
+      "overall_passed": 32,
+      "overall_pass_rate": 0.26666666666666666,
+      "overall_ci_low": 0.19568455046725242,
+      "overall_ci_high": 0.352124393861476,
+      "best_model": "qwen3.7-plus",
+      "total_list_cost": 5.89781048,
       "total_billed": 0.0,
-      "total_allowance": 0.8841616000000001,
-      "cost_per_solved": 0.07368013333333334,
-      "avg_steps": 17.133333333333333,
-      "median_steps": 18.0,
-      "avg_duration_seconds": 223.40012603333335,
-      "prompt_tokens": 4321156,
-      "completion_tokens": 273888
+      "total_allowance": 3.44543276,
+      "generated_at": "2026-12-12T10:30:19.384821+00:00"
     },
-    {
-      "model": "deepseek-v4.1-flash",
-      "n": 30,
-      "passed": 10,
-      "pass_rate": 0.3333333333333333,
-      "ci_low": 0.19230498083676129,
-      "ci_high": 0.5121994835545616,
-      "total_list_cost": 0.27779848,
-      "total_billed": 0.0,
-      "total_allowance": 0.16667907,
-      "cost_per_solved": 0.027779848000000003,
-      "avg_steps": 17.533333333333335,
-      "median_steps": 18.0,
-      "avg_duration_seconds": 145.79985129999997,
-      "prompt_tokens": 4719812,
-      "completion_tokens": 316482
-    },
-    {
-      "model": "glm-5.3",
-      "n": 30,
-      "passed": 8,
-      "pass_rate": 0.26666666666666666,
-      "ci_low": 0.1418266331959632,
-      "ci_high": 0.44447961695188887,
-      "total_list_cost": 3.34465452,
-      "total_billed": 0.0,
-      "total_allowance": 1.0033962099999998,
-      "cost_per_solved": 0.418081815,
-      "avg_steps": 18.0,
-      "median_steps": 18.0,
-      "avg_duration_seconds": 146.09362903333334,
-      "prompt_tokens": 4802713,
-      "completion_tokens": 336992
-    },
-    {
-      "model": "minimax-m3",
-      "n": 30,
-      "passed": 2,
-      "pass_rate": 0.06666666666666667,
-      "ci_low": 0.018477023791270378,
-      "ci_high": 0.21323458362616926,
-      "total_list_cost": 1.3911958800000002,
-      "total_billed": 0.0,
-      "total_allowance": 1.3911958800000002,
-      "cost_per_solved": 0.6955979400000001,
-      "avg_steps": 17.966666666666665,
-      "median_steps": 18.0,
-      "avg_duration_seconds": 188.70761196666663,
-      "prompt_tokens": 5031690,
-      "completion_tokens": 804827
-    }
-  ],
-  "by_task": [
-    {
-      "task_id": "click__pr-3484",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-21T15:20:36Z",
-      "pr_url": "https://github.com/pallets/click/pull/3484",
-      "issue_text": "### Summary\n\nClick 8.4.0 moved `set_parameter_source()` to after `process_value()` when fixing flag-group arbitration ([#3403](https://github.com/pallets/click/issues/3403), [#3404](https://github.com/pallets/click/pull/3404)). That broke a case wasn't meant to change: anything that calls `get_parameter_source()` during type conversion or in an eager callback saw `None`, even though `consume_value()` had already figured out where the value came from ([#3458](https://github.com/pallets/click/issues/3458)).\n\nThis is affecting Flask: with Click 8.4.0, `FLASK_DEBUG=1` in the environment was ignored because `_set_debug` runs as an eager callback and could no longer see that the `--debug` flag was only at its default ([pallets/flask#6025](https://github.com/pallets/flask/issues/6025)).\n\nThe fix is to record the source right after `consume_value()` and before `process_value()`, matching 8.3.3 timing for callbacks and custom types. Flag-group arbitration is the same as today.\n\nThere is a second, narrower issue on the same code path: recording the source early means a *losing* option in a feature-switch group briefly overwrites `_parameter_source` before arbitration runs.  I am solving it by restoring the previous source when an option loses the slot. That path is easy to miss in tests (shared `opts` may give the loser the same source as the winner), so there is a dedicated case in `test_bool_flag_group_parameter_source`. More detail is in the comments around `handle_parse_result`.\n\nfixes [#3458](https://github.com/pallets/click/issues/3458)\n\n### Tests added / updated\n\n- `tests/test_defaults.py` \u2014 issue repro (`ParamType.convert`), eager callback, Flask-style `_set_debug` guard\n- `tests/test_options.py` \u2014 `test_bool_flag_group_parameter_source` (includes a loser-restore case with `envvar`, not only CLI + `default_map`)",
-      "fail_to_pass_count": 5,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00772405
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0904958
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.061530720000000004
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.05770128
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3493",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-21T22:46:00Z",
-      "pr_url": "https://github.com/pallets/click/pull/3493",
-      "issue_text": "Previously, an empty byte string could cause an exception if `nl=True`.\n\nThis PR narrows the type scope of `out`, to `bytes() | bytearray() | str` and handles all cases exhaustively.\n\nWe also change from `typing.Any`, which effectively disables typing for a variable, to `object`, which is more restrictive. See  https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object for more.\n\nfixes #3487",
-      "fail_to_pass_count": 1,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01107984
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.1945764
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.049963440000000005
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02386672
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3504",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-23T07:05:17Z",
-      "pr_url": "https://github.com/pallets/click/pull/3504",
-      "issue_text": "See #3502 for details.\n\nThis PR reverts the changes introduced in #3126 and properly handles multi-line help strings by quoting `\\n` and replacing `\\t` with a space.\n\nAccording to the [Fish documentation](https://fishshell.com/docs/current/cmds/complete.html):\n\n> Command substitutions found in ARGUMENTS should return a newline-\n> separated list of arguments, and each argument may optionally have a tab\n> character followed by the argument description.\n\nfix #3043 and #3502",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02513766
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.16952316
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08195304
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.05244128
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3507",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-27T16:23:34Z",
-      "pr_url": "https://github.com/pallets/click/pull/3507",
-      "issue_text": "This PR show optional subcommands in the help screen as `[COMMAND]` instead of `COMMAND`.\n\nThe [bracket syntax is a convention described in POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html) for optional argument and operands. There is no subcommand concept in POSIX, so a subcommand in the context of Click can be considered as an operand as it is positioned after the CLI invokation.\n\nCloses #3059.",
-      "fail_to_pass_count": 2,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0081568
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.07485220000000001
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02418564
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01986688
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3508",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-23T08:21:30Z",
-      "pr_url": "https://github.com/pallets/click/pull/3508",
-      "issue_text": "My intention was to merge https://github.com/pallets/click/pull/3504 to `stable` to include it for the upcoming 8.4.2 release, but was distracted by the topic of the PR itself and forgot to retarget the base branch of the PR from `main` to `stable`. This is the well known issue discussed at https://github.com/pallets/click/discussions/3337.\n\nTo fix this, this PR just cherry-pick the c3535905 commit from `main` and target `stable` inclusion. The next sync of `stable` to `main` will be clean and be reconciled automaticcaly by a forward-merge.\n\nAs a bonus, I added the missing changelog entry for #3504, updated the admonition and added a regression test.",
-      "fail_to_pass_count": 2,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01052634
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08781796
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0170073
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.014570080000000001
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3509",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-27T04:53:13Z",
-      "pr_url": "https://github.com/pallets/click/pull/3509",
-      "issue_text": "A bug I stumble upon while reviewing https://github.com/pallets/click/pull/3473 : the `(DEPRECATED)` label can be rendered with a leading empty space in certain cases. This PR fix this.\n\nThis is likely an edge-case that was missed during https://github.com/pallets/click/pull/3423 review.",
-      "fail_to_pass_count": 2,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00908917
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0858658
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02712792
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02527552
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3533",
-      "repo": "pallets/click",
-      "merged_at": "2026-06-03T16:04:40Z",
-      "pr_url": "https://github.com/pallets/click/pull/3533",
-      "issue_text": "Complete the partial fix proposed in https://github.com/pallets/click/pull/3482 for https://github.com/pallets/click/issues/3449.\n\nThis PR reproduce the case highlighted in #3449 where a stream that is not managed by the pager machinery is closed by it unconditionally.\n\nAs  extra bonuses:\n- replace `_SkipClose` with `utils.KeepOpenFile`\n- document `KeepOpenFile`\n- eliminate a dead `elif isinstance(stream, t.BinaryIO)` branch as non-buffered text streams can be yielded as-is\n\nThis is a follow up of #3482 which is a follow up of #3405 which is a follow up of #1572.\n\nCC @ChrisPappalardo @AndreasBackx @craigds",
-      "fail_to_pass_count": 2,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00720561
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.139485
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.04697598
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0341556
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3534",
-      "repo": "pallets/click",
-      "merged_at": "2026-05-30T20:23:11Z",
-      "pr_url": "https://github.com/pallets/click/pull/3534",
-      "issue_text": "This is a simple fix that let the pager incrementally output the chunks of text produced by a generator instead of waiting for it to flush automatically.\n\nSo in substance, instead of doing *write write write write flush*, we do *write flush write flush write flush...*.\n\nCloses #3242 and #2542.\n\nContext: stumble upon that quick fix while working on https://github.com/pallets/click/pull/3533.",
-      "fail_to_pass_count": 1,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00530351
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.14416516
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.06330684
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 15,
-          "list_cost": 0.01890408
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3728",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-09T17:51:57Z",
-      "pr_url": "https://github.com/pallets/click/pull/3728",
-      "issue_text": "get_help_option_names() uses a set which is not ordered.\nThe return value is used by mkdocs-click making the\nmkdocs-doc package in Debian not reproducible:\n\nhttps://reproduce.debian.net/all/unstable.html#mkdocs-doc",
-      "fail_to_pass_count": 1,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 17,
-          "list_cost": 0.00324922
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.06142776
-        },
-        {
-          "model": "minimax-m3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03556242
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "submitted",
-          "steps": 11,
-          "list_cost": 0.01099584
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3739",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-14T18:51:52Z",
-      "pr_url": "https://github.com/pallets/click/pull/3739",
-      "issue_text": "Inside `src/click/_termui_impl.py`, the function `get_pager_file` delegates the creation of a tempfile to `_tempfilepager`, which returns a `BinaryIO` object of the opened file:\n\n```python\nf = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\ntry:\n    yield t.cast(t.BinaryIO, f), encoding, color\n...\n```\nWhich is called by _pager_contextmanager in\n```python\n...\nif pager_cmd_parts:\n        if WIN:\n            return _tempfilepager(pager_cmd_parts, color)\n        return _pipepager(pager_cmd_parts, color)\n...\n    if WIN or sys.platform.startswith(\"os2\"):\n        return _tempfilepager([\"more\"], color)\n    return _pipepager([\"less\"], color)\n```\nIn the end `get_pager_file`\n```python\ndef get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, None]:\n    ...\n    with _pager_contextmanager(color=color) as (stream, encoding, color):\n    # Split streams by capabilities rather than the abstract TextIO /\n    # BinaryIO annotations: buffered text streams can be unwrapped to bytes,\n    # while other streams are yielded as-is.\n    wrapper: MaybeStripAnsi | None = None\n        if _has_binary_buffer(stream):\n            # Text stream backed by a binary buffer.\n            wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)\n            stream = wrapper\n        try:\n            # Narrow the BinaryIO | TextIO union that _pager_contextmanager\n            # yields; the caller writes text to the pager.\n            yield t.cast(t.TextIO, stream)\n        ...\n```\nIn the above `yield t.cast(t.TextIO, stream)` stream object will be `BinaryIO`, contradicting the `TextIO` annotation of the return value, all because it was created with the mode `\"wb\"` earlier.\n\nThen if a caller tries: `stream.write(\"some text\")` it will raise an exception:\n`TypeError: a bytes-like object is required, not 'str'`\n\nFIX:\nIn `_tempfilepager`, create the temp file with `mode='w'`\n```python\nf = tempfile.NamedTemporaryFile(mode=\"w\", delete=False)\n```\n\nCloses #3740",
-      "fail_to_pass_count": 2,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00821618
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.1023312
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08247414
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0412492
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3764",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-16T23:40:03Z",
-      "pr_url": "https://github.com/pallets/click/pull/3764",
-      "issue_text": "This is a follow up on #3739, which fix an issue on Windows where an exception gets replaced by a `PermissionError: [WinError 32]` error instead of being raised within a pager.\n\nAlso of note, this restore a fix that was pushed in 8.0.2 by #1905 / #1956 / #2036 which was not reintegrated by the #1572 new feature for 8.4.0.",
-      "fail_to_pass_count": 1,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01118557
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.13937607999999999
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.09108636
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 18,
-          "list_cost": 0.031637280000000004
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3769",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-15T17:56:58Z",
-      "pr_url": "https://github.com/pallets/click/pull/3769",
-      "issue_text": "This fix has been shipped in Click Extra for a couple of weeks and has been tested on a couple of production ready CLIs.\n\nCloses #3571.\n\nThis PR unfortunately close the honeypot of lazy LLMs contributions. \ud83d\ude01",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00803339
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.09039092
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03184992
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01701656
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3777",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-19T15:20:27Z",
-      "pr_url": "https://github.com/pallets/click/pull/3777",
-      "issue_text": "Another PR following up on pager refactors that:\n- Forwards all user's parameters set in `PAGER`\n- Improve detection of raw mode by extending flag and option parsing\n- Fix detection of `less.exe` on Windows (even if not currently exercised, this make the method future-proof)\n\nBut more importantly: adds dozen of testing with weird edge-cases around pager's internal methods.\n\nFollows up on:\n- https://github.com/pallets/click/pull/3767\n- https://github.com/pallets/click/pull/3776",
-      "fail_to_pass_count": 4,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0099637
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.10736196
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02518146
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03804936
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3805",
-      "repo": "pallets/click",
-      "merged_at": "2026-08-29T15:12:36Z",
-      "pr_url": "https://github.com/pallets/click/pull/3805",
-      "issue_text": "Just a small issue I encountered on Python 3.10, where `Enum` has no `__deepcopy__`. Now that every parameter have a sentinel, `copy.deepcopy()` of any `Option`, `Argument` or `Command` fails on Python 3.10. And `pickle` fails on every Python version. This PR fix this issue.",
-      "fail_to_pass_count": 2,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01194109
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.21750748
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03463638
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01949248
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3860",
-      "repo": "pallets/click",
-      "merged_at": "2026-09-21T18:31:00Z",
-      "pr_url": "https://github.com/pallets/click/pull/3860",
-      "issue_text": "This is inconsistent with the way options are displayed, as every options are displayed including those without help.\n\nThe reason to display all arguments in the `Positional arguments` section is to not introduce subtle confusion, as an argument without help would only be noticeable in the usage line.\n\nCloup already renders the section this way (see https://github.com/janluke/cloup/issues/210) and is the source discussion with @janluke for that bug fix.\n\nIn this implementation, I refrained to always display the `Positional arguments` section. So I made the decision to not print the `Positional arguments` section in full if and only if at least one of its argument has an `help`. This decision is open to discussion.\n\nThis is a follow up on https://github.com/pallets/click/pull/3473",
-      "fail_to_pass_count": 5,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00852054
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.10941308
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02294898
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.027740960000000002
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3878",
-      "repo": "pallets/click",
-      "merged_at": "2026-11-06T05:58:36Z",
-      "pr_url": "https://github.com/pallets/click/pull/3878",
-      "issue_text": "This PR change `CliRunner` to translate the control bytes and render them differently on output:\n\n| `<stdin>` byte | Echoed to `<stdout>` as | Pressed keys             |\n|----------------|-------------------------|--------------------------|\n| `\\x04`         | `^D\\n`                  | `Ctrl+D` on Unix    |\n| `\\x1a`         | `^Z\\n`                  | `Ctrl+Z` on Windows |\n\nIt also no longer passes these bytes to the command.\n\nAs this introduce behavioral changes, it targets 8.6.0.\n\nThis will remove an hard-coded patch in `pallets-sphinx-themes` and a follow-up PR is maintained at https://github.com/pallets/pallets-sphinx-themes/pull/133 so you can see the benefits of this change.",
-      "fail_to_pass_count": 2,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00839375
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.10487752
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "timeout",
-          "steps": 17,
-          "list_cost": 0.10924968
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02547456
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3884",
-      "repo": "pallets/click",
-      "merged_at": "2026-10-06T20:59:00Z",
-      "pr_url": "https://github.com/pallets/click/pull/3884",
-      "issue_text": "Options can take an envvar as a single name or as a sequence of names, and show_envvar=True controls whether the help screen and missing-option errors name those variables. Current rendering is wrong for sequence and empty values. In a missing-option error, envvar=[\"WEATHER_UNITS\", \"UNITS\"] prints the repr of the whole sequence inside the hint. envvar=[] prints an empty-looking hint and envvar=\"\" prints (env var: ''). On the help screen, envvar=[] or \"\" shows [env var: ] with nothing after the colon. Expected: the error hint names each variable quoted and comma separated, such as (env var: 'WEATHER_UNITS', 'UNITS'). An empty envvar ([] or \"\") behaves like no envvar in both help and errors, while an auto envvar prefix still applies in help when no usable envvar is set. A non-empty single name stays unchanged.",
-      "fail_to_pass_count": 2,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00549364
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08785352
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0282015
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0268164
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3901",
-      "repo": "pallets/click",
-      "merged_at": "2026-11-04T18:53:30Z",
-      "pr_url": "https://github.com/pallets/click/pull/3901",
-      "issue_text": "This PR is a small consistency fix, that is aligning the way the `(DEPRECATED)` label is translated in options, arguments and commands.\n\nIn the latter, the deprecation text was translated in addition to the label, which is not the behavior of options and arguments.\n\nRelated to: https://github.com/janluke/cloup/pull/244",
-      "fail_to_pass_count": 1,
-      "passed_count": 1,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00898987
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08701568
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0290049
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02326312
-        }
-      ]
-    },
-    {
-      "task_id": "click__pr-3902",
-      "repo": "pallets/click",
-      "merged_at": "2026-11-12T16:28:55Z",
-      "pr_url": "https://github.com/pallets/click/pull/3902",
-      "issue_text": "Also fixes `write_usage` breaking a line inside an argument. Closes #3362.\n\nAlso reverts part of https://github.com/pallets/click/pull/3420 now that long words truncation is simplified.",
-      "fail_to_pass_count": 7,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00846265
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.1124328
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03869598
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "timeout",
-          "steps": 13,
-          "list_cost": 0.02984752
-        }
-      ]
-    },
-    {
-      "task_id": "flask__pr-6096",
-      "repo": "pallets/flask",
-      "merged_at": "2026-08-11T19:48:41Z",
-      "pr_url": "https://github.com/pallets/flask/pull/6096",
-      "issue_text": "Fix two usages of `.partition(\":\")` on potential IPv6 addresses.\nReplace them with alternatives.\n\nFixes https://github.com/pallets/flask/issues/6093",
-      "fail_to_pass_count": 2,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00919989
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.06532588
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02064762
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03147456
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3235",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-12T03:05:51Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3235",
-      "issue_text": "Only handle base 10 and 16, and check for the specific digit characters for each. This disallows `0x` prefix for base 16. Only strip space and tab, not other unexpected Unicode space characters. Change chunked encoding to remove trailing newline when reading chunk number.",
-      "fail_to_pass_count": 1,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 18,
-          "list_cost": 0.00567001
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.12180764000000001
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03993006
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03644224
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3236",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-13T04:09:37Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3236",
-      "issue_text": "`host_is_trusted` validates that `1 <= port <= 65535`. 0 is a valid port, but not in the context of a host.\n\nIt also disallows leading zeros, for example `08443`. I couldn't find a definitive spec for whether this was allowed or not. Firefox will navigate to https://example.com:08443, but rewrites it as `8443` when clicking the link or entering it in the address bar, and the dev tools shows the request without leading zeros. HTTPWG says nothing about leading zeros. WhatWG URL standard https://url.spec.whatwg.org/#port-state specifies that it is a 16-bit unsigned integer \"0 to 65535 inclusive\". So I've taken that to mean that leading zeros are not allowed in the port, but that clients might normalize them. That ensures there's not multiple representations of the same value, not sure if that would matter or not.",
-      "fail_to_pass_count": 1,
-      "passed_count": 3,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00732953
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.08457892
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.05783538
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.04869016
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3238",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-13T17:08:31Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3238",
-      "issue_text": "Python defaults to 4300 digits for int/str conversion, and it can be changed at runtime. This is unlikely in the first place, since many clients and servers reject very long URLs already. In this case, `int(value)` raises a `ValueError`, which results in a 500 error. Only a `ValidationError` results in a 404.\n\nI considered having the matcher catch `ValueError` instead of only `ValidationError`. After all, `ValidationError` is a subclass of `ValueError`, so perhaps that was intended. In the end, I kept the documented behavior of only handling `ValidationError`, since it seems better to encourage devs to understand the custom converters they're writing and exactly how they can fail.\n\nfixes part of #3237",
-      "fail_to_pass_count": 1,
-      "passed_count": 2,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01247271
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.13367148
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03963156
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01986408
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3243",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-19T19:49:42Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3243",
-      "issue_text": "- Remove the private `NumberConverter` base class. This was making it more complicated than it needed to be to handle the different behaviors.\n- Non-ASCII digits are not accepted.\n- Value is validated when building.\n- `int` `fixed_digits` does not count the negative sign as one of the digits.\n- `float`\n  - Overflow values (too large to fit in float) are not allowed. Otherwise they would become `inf`.\n  - `inf` and `nan` are not allowed when building.\n  - Improve string conversion. #3147 used `.06f` to avoid scientific notation, but this cuts off a huge range of legitimate fraction values. Instead, rely on Python's `str(value)` to pick its \"simplest\" representation, then expand the value if it produced scientific notation.\n- A lot of tests.\n- Document that these converters do not produce 1-to-1 unique mapping between URLs and values.\n\nfixes #3242",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01214278
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.13160332
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03300882
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.026696
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3249",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-20T16:44:19Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3249",
-      "issue_text": "Been going over the regex parsers again. `findall`/`finditer` seem to be a little slower than a while loop and incrementing position, especially if they need to account for proper delimiters and skip invalid sections. Only space and tab are considered space in the spec. Make key a little stricter, disallow `\"`. Make token a little stricter, disallow space, tab, `\"`, and `;`. Avoid string slicing where possible.",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01026664
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.10118512
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02765682
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "broke_other_tests",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.0597108
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3254",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-21T21:15:46Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3254",
-      "issue_text": "Converter matches were being sorted alphabetically instead of numerically. If there were 10 converters, `__werkzeug_10` would sort before `__werkzeug_2`, causing values to be assigned to incorrect keys.",
-      "fail_to_pass_count": 1,
-      "passed_count": 2,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "no_tool_call",
-          "steps": 9,
-          "list_cost": 0.00149255
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.06361688
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03296724
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 12,
-          "list_cost": 0.0130788
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3255",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-08-21T22:15:39Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3255",
-      "issue_text": "When parsing `Range: bytes=-0`, `-0` gets recognized as a suffix length, but then Python parses `-0` to `0`. `-0` is an invalid suffix length, so return `None`",
-      "fail_to_pass_count": 1,
-      "passed_count": 4,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 14,
-          "list_cost": 0.00289076
-        },
-        {
-          "model": "glm-5.3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.05449648
-        },
-        {
-          "model": "minimax-m3",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03714234
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": true,
-          "reason_code": "passed",
-          "stop_reason": "submitted",
-          "steps": 13,
-          "list_cost": 0.01329632
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3273",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-09-13T16:07:15Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3273",
-      "issue_text": "closes #3271\n\n`UserAgent` subclasses `str`, `string` is now a property that returns `str(self)`. It implements `__getattribute__`, allowing any attribute that `str` has, while showing a warning for any extra attribute that will go away (`to_header`, `browser`, etc).",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02126855
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.1478346
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.14112360000000002
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.04504672
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3276",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-09-14T17:00:19Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3276",
-      "issue_text": "closed #3275\n\nA side note, `environ_property` was essentially just overhead. We weren't using `dump_func`, it was never writable (and should never be), and it required an extra function call to get the environ first. It saved no lines compared to using `@property` on a function with a docstring.",
-      "fail_to_pass_count": 1,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.01065873
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.1403728
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02827968
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02566616
-        }
-      ]
-    },
-    {
-      "task_id": "werkzeug__pr-3327",
-      "repo": "pallets/werkzeug",
-      "merged_at": "2026-10-14T03:54:58Z",
-      "pr_url": "https://github.com/pallets/werkzeug/pull/3327",
-      "issue_text": "closes #3318\n\n`Response.location` and `content_location` properties use `iri_to_uri`. Deprecate doing so in `get_wsgi_headers`.",
-      "fail_to_pass_count": 3,
-      "passed_count": 0,
-      "n_models": 4,
-      "results": [
-        {
-          "model": "deepseek-v4.1-flash",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.00773375
-        },
-        {
-          "model": "glm-5.3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.09339192
-        },
-        {
-          "model": "minimax-m3",
-          "passed": false,
-          "reason_code": "no_patch",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.03203016
-        },
-        {
-          "model": "qwen3.7-plus",
-          "passed": false,
-          "reason_code": "wrong_behaviour",
-          "stop_reason": "max_steps",
-          "steps": 18,
-          "list_cost": 0.02583104
-        }
-      ]
-    }
-  ]
+    "by_model": [
+      {
+        "model": "qwen3.7-plus",
+        "n": 30,
+        "passed": 12,
+        "pass_rate": 0.4,
+        "ci_low": 0.24590628116801855,
+        "ci_high": 0.5767963974667754,
+        "total_list_cost": 0.8841616000000001,
+        "total_billed": 0.0,
+        "total_allowance": 0.8841616000000001,
+        "cost_per_solved": 0.07368013333333334,
+        "avg_steps": 17.133333333333333,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 223.40012603333335,
+        "prompt_tokens": 4321156,
+        "completion_tokens": 273888
+      },
+      {
+        "model": "deepseek-v4.1-flash",
+        "n": 30,
+        "passed": 10,
+        "pass_rate": 0.3333333333333333,
+        "ci_low": 0.19230498083676129,
+        "ci_high": 0.5121994835545616,
+        "total_list_cost": 0.27779848,
+        "total_billed": 0.0,
+        "total_allowance": 0.16667907,
+        "cost_per_solved": 0.027779848000000003,
+        "avg_steps": 17.533333333333335,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 145.79985129999997,
+        "prompt_tokens": 4719812,
+        "completion_tokens": 316482
+      },
+      {
+        "model": "glm-5.3",
+        "n": 30,
+        "passed": 8,
+        "pass_rate": 0.26666666666666666,
+        "ci_low": 0.1418266331959632,
+        "ci_high": 0.44447961695188887,
+        "total_list_cost": 3.34465452,
+        "total_billed": 0.0,
+        "total_allowance": 1.0033962099999998,
+        "cost_per_solved": 0.418081815,
+        "avg_steps": 18.0,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 146.09362903333334,
+        "prompt_tokens": 4802713,
+        "completion_tokens": 336992
+      },
+      {
+        "model": "minimax-m3",
+        "n": 30,
+        "passed": 2,
+        "pass_rate": 0.06666666666666667,
+        "ci_low": 0.018477023791270378,
+        "ci_high": 0.21323458362616926,
+        "total_list_cost": 1.3911958800000002,
+        "total_billed": 0.0,
+        "total_allowance": 1.3911958800000002,
+        "cost_per_solved": 0.6955979400000001,
+        "avg_steps": 17.966666666666665,
+        "median_steps": 18.0,
+        "avg_duration_seconds": 188.70761196666663,
+        "prompt_tokens": 5031690,
+        "completion_tokens": 804827
+      }
+    ],
+    "by_task": [
+      {
+        "task_id": "click__pr-3484",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-21T15:20:36Z",
+        "pr_url": "https://github.com/pallets/click/pull/3484",
+        "issue_text": "### Summary\n\nClick 8.4.0 moved `set_parameter_source()` to after `process_value()` when fixing flag-group arbitration ([#3403](https://github.com/pallets/click/issues/3403), [#3404](https://github.com/pallets/click/pull/3404)). That broke a case wasn't meant to change: anything that calls `get_parameter_source()` during type conversion or in an eager callback saw `None`, even though `consume_value()` had already figured out where the value came from ([#3458](https://github.com/pallets/click/issues/3458)).\n\nThis is affecting Flask: with Click 8.4.0, `FLASK_DEBUG=1` in the environment was ignored because `_set_debug` runs as an eager callback and could no longer see that the `--debug` flag was only at its default ([pallets/flask#6025](https://github.com/pallets/flask/issues/6025)).\n\nThe fix is to record the source right after `consume_value()` and before `process_value()`, matching 8.3.3 timing for callbacks and custom types. Flag-group arbitration is the same as today.\n\nThere is a second, narrower issue on the same code path: recording the source early means a *losing* option in a feature-switch group briefly overwrites `_parameter_source` before arbitration runs.  I am solving it by restoring the previous source when an option loses the slot. That path is easy to miss in tests (shared `opts` may give the loser the same source as the winner), so there is a dedicated case in `test_bool_flag_group_parameter_source`. More detail is in the comments around `handle_parse_result`.\n\nfixes [#3458](https://github.com/pallets/click/issues/3458)\n\n### Tests added / updated\n\n- `tests/test_defaults.py` \u2014 issue repro (`ParamType.convert`), eager callback, Flask-style `_set_debug` guard\n- `tests/test_options.py` \u2014 `test_bool_flag_group_parameter_source` (includes a loser-restore case with `envvar`, not only CLI + `default_map`)",
+        "fail_to_pass_count": 5,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00772405
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0904958
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.061530720000000004
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.05770128
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3493",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-21T22:46:00Z",
+        "pr_url": "https://github.com/pallets/click/pull/3493",
+        "issue_text": "Previously, an empty byte string could cause an exception if `nl=True`.\n\nThis PR narrows the type scope of `out`, to `bytes() | bytearray() | str` and handles all cases exhaustively.\n\nWe also change from `typing.Any`, which effectively disables typing for a variable, to `object`, which is more restrictive. See  https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object for more.\n\nfixes #3487",
+        "fail_to_pass_count": 1,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01107984
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.1945764
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.049963440000000005
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02386672
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3504",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-23T07:05:17Z",
+        "pr_url": "https://github.com/pallets/click/pull/3504",
+        "issue_text": "See #3502 for details.\n\nThis PR reverts the changes introduced in #3126 and properly handles multi-line help strings by quoting `\\n` and replacing `\\t` with a space.\n\nAccording to the [Fish documentation](https://fishshell.com/docs/current/cmds/complete.html):\n\n> Command substitutions found in ARGUMENTS should return a newline-\n> separated list of arguments, and each argument may optionally have a tab\n> character followed by the argument description.\n\nfix #3043 and #3502",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02513766
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.16952316
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08195304
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.05244128
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3507",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-27T16:23:34Z",
+        "pr_url": "https://github.com/pallets/click/pull/3507",
+        "issue_text": "This PR show optional subcommands in the help screen as `[COMMAND]` instead of `COMMAND`.\n\nThe [bracket syntax is a convention described in POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html) for optional argument and operands. There is no subcommand concept in POSIX, so a subcommand in the context of Click can be considered as an operand as it is positioned after the CLI invokation.\n\nCloses #3059.",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0081568
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.07485220000000001
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02418564
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01986688
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3508",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-23T08:21:30Z",
+        "pr_url": "https://github.com/pallets/click/pull/3508",
+        "issue_text": "My intention was to merge https://github.com/pallets/click/pull/3504 to `stable` to include it for the upcoming 8.4.2 release, but was distracted by the topic of the PR itself and forgot to retarget the base branch of the PR from `main` to `stable`. This is the well known issue discussed at https://github.com/pallets/click/discussions/3337.\n\nTo fix this, this PR just cherry-pick the c3535905 commit from `main` and target `stable` inclusion. The next sync of `stable` to `main` will be clean and be reconciled automaticcaly by a forward-merge.\n\nAs a bonus, I added the missing changelog entry for #3504, updated the admonition and added a regression test.",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01052634
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08781796
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0170073
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.014570080000000001
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3509",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-27T04:53:13Z",
+        "pr_url": "https://github.com/pallets/click/pull/3509",
+        "issue_text": "A bug I stumble upon while reviewing https://github.com/pallets/click/pull/3473 : the `(DEPRECATED)` label can be rendered with a leading empty space in certain cases. This PR fix this.\n\nThis is likely an edge-case that was missed during https://github.com/pallets/click/pull/3423 review.",
+        "fail_to_pass_count": 2,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00908917
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0858658
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02712792
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02527552
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3533",
+        "repo": "pallets/click",
+        "merged_at": "2026-06-03T16:04:40Z",
+        "pr_url": "https://github.com/pallets/click/pull/3533",
+        "issue_text": "Complete the partial fix proposed in https://github.com/pallets/click/pull/3482 for https://github.com/pallets/click/issues/3449.\n\nThis PR reproduce the case highlighted in #3449 where a stream that is not managed by the pager machinery is closed by it unconditionally.\n\nAs  extra bonuses:\n- replace `_SkipClose` with `utils.KeepOpenFile`\n- document `KeepOpenFile`\n- eliminate a dead `elif isinstance(stream, t.BinaryIO)` branch as non-buffered text streams can be yielded as-is\n\nThis is a follow up of #3482 which is a follow up of #3405 which is a follow up of #1572.\n\nCC @ChrisPappalardo @AndreasBackx @craigds",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00720561
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.139485
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.04697598
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0341556
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3534",
+        "repo": "pallets/click",
+        "merged_at": "2026-05-30T20:23:11Z",
+        "pr_url": "https://github.com/pallets/click/pull/3534",
+        "issue_text": "This is a simple fix that let the pager incrementally output the chunks of text produced by a generator instead of waiting for it to flush automatically.\n\nSo in substance, instead of doing *write write write write flush*, we do *write flush write flush write flush...*.\n\nCloses #3242 and #2542.\n\nContext: stumble upon that quick fix while working on https://github.com/pallets/click/pull/3533.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00530351
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.14416516
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.06330684
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 15,
+            "list_cost": 0.01890408
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3728",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-09T17:51:57Z",
+        "pr_url": "https://github.com/pallets/click/pull/3728",
+        "issue_text": "get_help_option_names() uses a set which is not ordered.\nThe return value is used by mkdocs-click making the\nmkdocs-doc package in Debian not reproducible:\n\nhttps://reproduce.debian.net/all/unstable.html#mkdocs-doc",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 17,
+            "list_cost": 0.00324922
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.06142776
+          },
+          {
+            "model": "minimax-m3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03556242
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "submitted",
+            "steps": 11,
+            "list_cost": 0.01099584
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3739",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-14T18:51:52Z",
+        "pr_url": "https://github.com/pallets/click/pull/3739",
+        "issue_text": "Inside `src/click/_termui_impl.py`, the function `get_pager_file` delegates the creation of a tempfile to `_tempfilepager`, which returns a `BinaryIO` object of the opened file:\n\n```python\nf = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\ntry:\n    yield t.cast(t.BinaryIO, f), encoding, color\n...\n```\nWhich is called by _pager_contextmanager in\n```python\n...\nif pager_cmd_parts:\n        if WIN:\n            return _tempfilepager(pager_cmd_parts, color)\n        return _pipepager(pager_cmd_parts, color)\n...\n    if WIN or sys.platform.startswith(\"os2\"):\n        return _tempfilepager([\"more\"], color)\n    return _pipepager([\"less\"], color)\n```\nIn the end `get_pager_file`\n```python\ndef get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, None]:\n    ...\n    with _pager_contextmanager(color=color) as (stream, encoding, color):\n    # Split streams by capabilities rather than the abstract TextIO /\n    # BinaryIO annotations: buffered text streams can be unwrapped to bytes,\n    # while other streams are yielded as-is.\n    wrapper: MaybeStripAnsi | None = None\n        if _has_binary_buffer(stream):\n            # Text stream backed by a binary buffer.\n            wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)\n            stream = wrapper\n        try:\n            # Narrow the BinaryIO | TextIO union that _pager_contextmanager\n            # yields; the caller writes text to the pager.\n            yield t.cast(t.TextIO, stream)\n        ...\n```\nIn the above `yield t.cast(t.TextIO, stream)` stream object will be `BinaryIO`, contradicting the `TextIO` annotation of the return value, all because it was created with the mode `\"wb\"` earlier.\n\nThen if a caller tries: `stream.write(\"some text\")` it will raise an exception:\n`TypeError: a bytes-like object is required, not 'str'`\n\nFIX:\nIn `_tempfilepager`, create the temp file with `mode='w'`\n```python\nf = tempfile.NamedTemporaryFile(mode=\"w\", delete=False)\n```\n\nCloses #3740",
+        "fail_to_pass_count": 2,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00821618
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.1023312
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08247414
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0412492
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3764",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-16T23:40:03Z",
+        "pr_url": "https://github.com/pallets/click/pull/3764",
+        "issue_text": "This is a follow up on #3739, which fix an issue on Windows where an exception gets replaced by a `PermissionError: [WinError 32]` error instead of being raised within a pager.\n\nAlso of note, this restore a fix that was pushed in 8.0.2 by #1905 / #1956 / #2036 which was not reintegrated by the #1572 new feature for 8.4.0.",
+        "fail_to_pass_count": 1,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01118557
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.13937607999999999
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.09108636
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 18,
+            "list_cost": 0.031637280000000004
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3769",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-15T17:56:58Z",
+        "pr_url": "https://github.com/pallets/click/pull/3769",
+        "issue_text": "This fix has been shipped in Click Extra for a couple of weeks and has been tested on a couple of production ready CLIs.\n\nCloses #3571.\n\nThis PR unfortunately close the honeypot of lazy LLMs contributions. \ud83d\ude01",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00803339
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.09039092
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03184992
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01701656
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3777",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-19T15:20:27Z",
+        "pr_url": "https://github.com/pallets/click/pull/3777",
+        "issue_text": "Another PR following up on pager refactors that:\n- Forwards all user's parameters set in `PAGER`\n- Improve detection of raw mode by extending flag and option parsing\n- Fix detection of `less.exe` on Windows (even if not currently exercised, this make the method future-proof)\n\nBut more importantly: adds dozen of testing with weird edge-cases around pager's internal methods.\n\nFollows up on:\n- https://github.com/pallets/click/pull/3767\n- https://github.com/pallets/click/pull/3776",
+        "fail_to_pass_count": 4,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0099637
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.10736196
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02518146
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03804936
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3805",
+        "repo": "pallets/click",
+        "merged_at": "2026-08-29T15:12:36Z",
+        "pr_url": "https://github.com/pallets/click/pull/3805",
+        "issue_text": "Just a small issue I encountered on Python 3.10, where `Enum` has no `__deepcopy__`. Now that every parameter have a sentinel, `copy.deepcopy()` of any `Option`, `Argument` or `Command` fails on Python 3.10. And `pickle` fails on every Python version. This PR fix this issue.",
+        "fail_to_pass_count": 2,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01194109
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.21750748
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03463638
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01949248
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3860",
+        "repo": "pallets/click",
+        "merged_at": "2026-09-21T18:31:00Z",
+        "pr_url": "https://github.com/pallets/click/pull/3860",
+        "issue_text": "This is inconsistent with the way options are displayed, as every options are displayed including those without help.\n\nThe reason to display all arguments in the `Positional arguments` section is to not introduce subtle confusion, as an argument without help would only be noticeable in the usage line.\n\nCloup already renders the section this way (see https://github.com/janluke/cloup/issues/210) and is the source discussion with @janluke for that bug fix.\n\nIn this implementation, I refrained to always display the `Positional arguments` section. So I made the decision to not print the `Positional arguments` section in full if and only if at least one of its argument has an `help`. This decision is open to discussion.\n\nThis is a follow up on https://github.com/pallets/click/pull/3473",
+        "fail_to_pass_count": 5,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00852054
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.10941308
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02294898
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.027740960000000002
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3878",
+        "repo": "pallets/click",
+        "merged_at": "2026-11-06T05:58:36Z",
+        "pr_url": "https://github.com/pallets/click/pull/3878",
+        "issue_text": "This PR change `CliRunner` to translate the control bytes and render them differently on output:\n\n| `<stdin>` byte | Echoed to `<stdout>` as | Pressed keys             |\n|----------------|-------------------------|--------------------------|\n| `\\x04`         | `^D\\n`                  | `Ctrl+D` on Unix    |\n| `\\x1a`         | `^Z\\n`                  | `Ctrl+Z` on Windows |\n\nIt also no longer passes these bytes to the command.\n\nAs this introduce behavioral changes, it targets 8.6.0.\n\nThis will remove an hard-coded patch in `pallets-sphinx-themes` and a follow-up PR is maintained at https://github.com/pallets/pallets-sphinx-themes/pull/133 so you can see the benefits of this change.",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00839375
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.10487752
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "timeout",
+            "steps": 17,
+            "list_cost": 0.10924968
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02547456
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3884",
+        "repo": "pallets/click",
+        "merged_at": "2026-10-06T20:59:00Z",
+        "pr_url": "https://github.com/pallets/click/pull/3884",
+        "issue_text": "Options can take an envvar as a single name or as a sequence of names, and show_envvar=True controls whether the help screen and missing-option errors name those variables. Current rendering is wrong for sequence and empty values. In a missing-option error, envvar=[\"WEATHER_UNITS\", \"UNITS\"] prints the repr of the whole sequence inside the hint. envvar=[] prints an empty-looking hint and envvar=\"\" prints (env var: ''). On the help screen, envvar=[] or \"\" shows [env var: ] with nothing after the colon. Expected: the error hint names each variable quoted and comma separated, such as (env var: 'WEATHER_UNITS', 'UNITS'). An empty envvar ([] or \"\") behaves like no envvar in both help and errors, while an auto envvar prefix still applies in help when no usable envvar is set. A non-empty single name stays unchanged.",
+        "fail_to_pass_count": 2,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00549364
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08785352
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0282015
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0268164
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3901",
+        "repo": "pallets/click",
+        "merged_at": "2026-11-04T18:53:30Z",
+        "pr_url": "https://github.com/pallets/click/pull/3901",
+        "issue_text": "This PR is a small consistency fix, that is aligning the way the `(DEPRECATED)` label is translated in options, arguments and commands.\n\nIn the latter, the deprecation text was translated in addition to the label, which is not the behavior of options and arguments.\n\nRelated to: https://github.com/janluke/cloup/pull/244",
+        "fail_to_pass_count": 1,
+        "passed_count": 1,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00898987
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08701568
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0290049
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02326312
+          }
+        ]
+      },
+      {
+        "task_id": "click__pr-3902",
+        "repo": "pallets/click",
+        "merged_at": "2026-11-12T16:28:55Z",
+        "pr_url": "https://github.com/pallets/click/pull/3902",
+        "issue_text": "Also fixes `write_usage` breaking a line inside an argument. Closes #3362.\n\nAlso reverts part of https://github.com/pallets/click/pull/3420 now that long words truncation is simplified.",
+        "fail_to_pass_count": 7,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00846265
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.1124328
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03869598
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "timeout",
+            "steps": 13,
+            "list_cost": 0.02984752
+          }
+        ]
+      },
+      {
+        "task_id": "flask__pr-6096",
+        "repo": "pallets/flask",
+        "merged_at": "2026-08-11T19:48:41Z",
+        "pr_url": "https://github.com/pallets/flask/pull/6096",
+        "issue_text": "Fix two usages of `.partition(\":\")` on potential IPv6 addresses.\nReplace them with alternatives.\n\nFixes https://github.com/pallets/flask/issues/6093",
+        "fail_to_pass_count": 2,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00919989
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.06532588
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02064762
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03147456
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3235",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-12T03:05:51Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3235",
+        "issue_text": "Only handle base 10 and 16, and check for the specific digit characters for each. This disallows `0x` prefix for base 16. Only strip space and tab, not other unexpected Unicode space characters. Change chunked encoding to remove trailing newline when reading chunk number.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 18,
+            "list_cost": 0.00567001
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.12180764000000001
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03993006
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03644224
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3236",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-13T04:09:37Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3236",
+        "issue_text": "`host_is_trusted` validates that `1 <= port <= 65535`. 0 is a valid port, but not in the context of a host.\n\nIt also disallows leading zeros, for example `08443`. I couldn't find a definitive spec for whether this was allowed or not. Firefox will navigate to https://example.com:08443, but rewrites it as `8443` when clicking the link or entering it in the address bar, and the dev tools shows the request without leading zeros. HTTPWG says nothing about leading zeros. WhatWG URL standard https://url.spec.whatwg.org/#port-state specifies that it is a 16-bit unsigned integer \"0 to 65535 inclusive\". So I've taken that to mean that leading zeros are not allowed in the port, but that clients might normalize them. That ensures there's not multiple representations of the same value, not sure if that would matter or not.",
+        "fail_to_pass_count": 1,
+        "passed_count": 3,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00732953
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.08457892
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.05783538
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.04869016
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3238",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-13T17:08:31Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3238",
+        "issue_text": "Python defaults to 4300 digits for int/str conversion, and it can be changed at runtime. This is unlikely in the first place, since many clients and servers reject very long URLs already. In this case, `int(value)` raises a `ValueError`, which results in a 500 error. Only a `ValidationError` results in a 404.\n\nI considered having the matcher catch `ValueError` instead of only `ValidationError`. After all, `ValidationError` is a subclass of `ValueError`, so perhaps that was intended. In the end, I kept the documented behavior of only handling `ValidationError`, since it seems better to encourage devs to understand the custom converters they're writing and exactly how they can fail.\n\nfixes part of #3237",
+        "fail_to_pass_count": 1,
+        "passed_count": 2,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01247271
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.13367148
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03963156
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01986408
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3243",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-19T19:49:42Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3243",
+        "issue_text": "- Remove the private `NumberConverter` base class. This was making it more complicated than it needed to be to handle the different behaviors.\n- Non-ASCII digits are not accepted.\n- Value is validated when building.\n- `int` `fixed_digits` does not count the negative sign as one of the digits.\n- `float`\n  - Overflow values (too large to fit in float) are not allowed. Otherwise they would become `inf`.\n  - `inf` and `nan` are not allowed when building.\n  - Improve string conversion. #3147 used `.06f` to avoid scientific notation, but this cuts off a huge range of legitimate fraction values. Instead, rely on Python's `str(value)` to pick its \"simplest\" representation, then expand the value if it produced scientific notation.\n- A lot of tests.\n- Document that these converters do not produce 1-to-1 unique mapping between URLs and values.\n\nfixes #3242",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01214278
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.13160332
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03300882
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.026696
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3249",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-20T16:44:19Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3249",
+        "issue_text": "Been going over the regex parsers again. `findall`/`finditer` seem to be a little slower than a while loop and incrementing position, especially if they need to account for proper delimiters and skip invalid sections. Only space and tab are considered space in the spec. Make key a little stricter, disallow `\"`. Make token a little stricter, disallow space, tab, `\"`, and `;`. Avoid string slicing where possible.",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01026664
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.10118512
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02765682
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "broke_other_tests",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.0597108
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3254",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-21T21:15:46Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3254",
+        "issue_text": "Converter matches were being sorted alphabetically instead of numerically. If there were 10 converters, `__werkzeug_10` would sort before `__werkzeug_2`, causing values to be assigned to incorrect keys.",
+        "fail_to_pass_count": 1,
+        "passed_count": 2,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "no_tool_call",
+            "steps": 9,
+            "list_cost": 0.00149255
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.06361688
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03296724
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 12,
+            "list_cost": 0.0130788
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3255",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-08-21T22:15:39Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3255",
+        "issue_text": "When parsing `Range: bytes=-0`, `-0` gets recognized as a suffix length, but then Python parses `-0` to `0`. `-0` is an invalid suffix length, so return `None`",
+        "fail_to_pass_count": 1,
+        "passed_count": 4,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 14,
+            "list_cost": 0.00289076
+          },
+          {
+            "model": "glm-5.3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.05449648
+          },
+          {
+            "model": "minimax-m3",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03714234
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": true,
+            "reason_code": "passed",
+            "stop_reason": "submitted",
+            "steps": 13,
+            "list_cost": 0.01329632
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3273",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-09-13T16:07:15Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3273",
+        "issue_text": "closes #3271\n\n`UserAgent` subclasses `str`, `string` is now a property that returns `str(self)`. It implements `__getattribute__`, allowing any attribute that `str` has, while showing a warning for any extra attribute that will go away (`to_header`, `browser`, etc).",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02126855
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.1478346
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.14112360000000002
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.04504672
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3276",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-09-14T17:00:19Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3276",
+        "issue_text": "closed #3275\n\nA side note, `environ_property` was essentially just overhead. We weren't using `dump_func`, it was never writable (and should never be), and it required an extra function call to get the environ first. It saved no lines compared to using `@property` on a function with a docstring.",
+        "fail_to_pass_count": 1,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.01065873
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.1403728
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02827968
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02566616
+          }
+        ]
+      },
+      {
+        "task_id": "werkzeug__pr-3327",
+        "repo": "pallets/werkzeug",
+        "merged_at": "2026-10-14T03:54:58Z",
+        "pr_url": "https://github.com/pallets/werkzeug/pull/3327",
+        "issue_text": "closes #3318\n\n`Response.location` and `content_location` properties use `iri_to_uri`. Deprecate doing so in `get_wsgi_headers`.",
+        "fail_to_pass_count": 3,
+        "passed_count": 0,
+        "n_models": 4,
+        "results": [
+          {
+            "model": "deepseek-v4.1-flash",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.00773375
+          },
+          {
+            "model": "glm-5.3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.09339192
+          },
+          {
+            "model": "minimax-m3",
+            "passed": false,
+            "reason_code": "no_patch",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.03203016
+          },
+          {
+            "model": "qwen3.7-plus",
+            "passed": false,
+            "reason_code": "wrong_behaviour",
+            "stop_reason": "max_steps",
+            "steps": 18,
+            "list_cost": 0.02583104
+          }
+        ]
+      }
+    ]
+  }
 }

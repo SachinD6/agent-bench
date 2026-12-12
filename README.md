@@ -1,13 +1,12 @@
 # agent-bench
 
-32 of 120 runs passed (26.7 percent, 95 percent Wilson CI 19.6 to 35.2 percent) at $5.8978 list cost, with $3.4454 allowance consumed and $0 billed.
+27 of 93 runs passed (29.0 percent, 95 percent Wilson CI 20.8 to 38.9 percent) at $0.4242 list cost, with $0.3248 allowance consumed and $0 billed. The headline grid ran 31 tasks and 3 models at seed 0. The previous grid appears in the site appendix.
 
 | Model | Passed | Pass rate | 95 percent Wilson CI | List cost |
 | --- | --- | --- | --- | --- |
-| qwen3.7-plus | 12/30 | 40.0 percent | 24.6 to 57.7 percent | $0.8842 |
-| deepseek-v4.1-flash | 10/30 | 33.3 percent | 19.2 to 51.2 percent | $0.2778 |
-| glm-5.3 | 8/30 | 26.7 percent | 14.2 to 44.4 percent | $3.3447 |
-| minimax-m3 | 2/30 | 6.7 percent | 1.8 to 21.3 percent | $1.3912 |
+| glm-5.3-flash | 13/31 | 41.9 percent | 26.4 to 59.2 percent | $0.1757 |
+| deepseek-v4.1-flash | 9/31 | 29.0 percent | 16.1 to 46.6 percent | $0.2486 |
+| muse-ember-1.1-free | 5/31 | 16.1 percent | 7.1 to 32.6 percent | $0.0000 |
 
 ## Reproduce
 
@@ -30,40 +29,66 @@ uv sync
 set -a; source .env; set +a
 ```
 
-3. Mine the task set. This clones each repo into `.cache/<slug>`, builds
-   one Docker image per accepted task, and validates each candidate
-   against its real fix and the unfixed code.
+3. Mine the v2 task set. This clones each repo into `.cache/<slug>`,
+   builds one Docker image per accepted task, and validates each
+   candidate against its real fix and the unfixed code. The report
+   lands in `results/mining-report-v2.json`. Accepted tasks land in
+   `tasks/` beside the v1 tasks.
 
 ```sh
 uv run python -m harness.mine \
-  --repo pallets/click --repo pallets/flask --repo pallets/werkzeug \
-  --quota pallets/click=12 --quota pallets/flask=11 \
-  --quota pallets/werkzeug=10 --max-prs 250 --command-timeout 180
+  --repo fastapi/fastapi --repo openai/openai-agents-python \
+  --repo PrefectHQ/prefect --repo Textualize/rich --repo celery/celery \
+  --quota fastapi/fastapi=6 --quota openai/openai-agents-python=10 \
+  --quota PrefectHQ/prefect=6 --quota Textualize/rich=6 \
+  --quota celery/celery=6 \
+  --max-prs 250 --command-timeout 180 \
+  --report results/mining-report-v2.json
 ```
 
-4. Run the full grid over the mined tasks.
+4. Stage the 31 v2 tasks into a temp tasks dir by repo name prefix.
+   `harness.run --limit-tasks` takes a count only and cannot select by
+   repo, so the grid needs this staging step.
+
+```sh
+mkdir -p /tmp/opencode/agent-bench-v2-tasks
+cp tasks/fastapi__*.json tasks/openai-agents-python__*.json \
+  tasks/prefect__*.json tasks/rich__*.json tasks/celery__*.json \
+  /tmp/opencode/agent-bench-v2-tasks/
+```
+
+5. Run the v2 grid over the staged tasks.
 
 ```sh
 uv run python -m harness.run \
-  --models glm-5.3,minimax-m3,qwen3.7-plus,deepseek-v4.1-flash \
+  --tasks-dir /tmp/opencode/agent-bench-v2-tasks \
+  --db results/runs-v2.sqlite --runs-dir results/runs-v2 \
+  --models glm-5.3-flash,deepseek-v4.1-flash,muse-ember-1.1-free \
   --seeds 0 --concurrency 3 --max-steps 18 --budget-usd 20
 ```
 
-5. Regenerate the analysis tables, charts, and headline from the runs
-   database.
+6. Regenerate the v2 analysis tables, charts, and headline. The v1
+   analysis stays at its default paths with a plain
+   `uv run python -m analysis.analyze` run into `results/analysis/`
+   from `results/runs.sqlite` and `results/runs/`.
 
 ```sh
-uv run python -m analysis.analyze
+uv run python -m analysis.analyze \
+  --db results/runs-v2.sqlite --tasks-dir tasks \
+  --runs-dir results/runs-v2 --out results/analysis-v2
 ```
 
-6. Build the static results site from the analysis outputs and the runs
-   database.
+7. Build the static results site. The v2 grid is the primary dataset
+   and the v1 grid is the appendix.
 
 ```sh
-uv run python -m analysis.build_site
+uv run python -m analysis.build_site \
+  --db results/runs-v2.sqlite --analysis-dir results/analysis-v2 \
+  --appendix-db results/runs.sqlite \
+  --appendix-analysis-dir results/analysis
 ```
 
-7. Serve the site and open it in a browser.
+8. Serve the site and open it in a browser.
 
 ```sh
 python3 -m http.server 8000 --directory site
@@ -75,35 +100,57 @@ python3 -m http.server 8000 --directory site
   parameter, so a repeat with a different seed would send the same
   prompts with only a different session id. Repeats are not independent
   samples.
-- **Step cap.** Runs stopped at 18 steps. In the recorded grid, 109 of
+- **Step cap.** Runs stopped at 18 steps. In the v2 grid, 74 of 93
+  completed runs stopped at `max_steps` and 57 ended with reason
+  `no_patch`. All 57 `no_patch` runs stopped at `max_steps`. That
+  overlap is measured only. This README does not claim a cause for it.
+  The v1 grid showed the same shape at its own counts. In v1, 109 of
   120 completed runs stopped at `max_steps` and 76 ended with reason
-  `no_patch`. Of those 76, 74 stopped at `max_steps`. That overlap is
-  measured only. This README does not claim a cause for it.
-- **Unreviewed failure labels.** `failure_labels.csv` has 88 rows and
-  every `manual_label` cell is empty. The `suggested_label` values are
+  `no_patch`, of which 74 stopped at `max_steps`.
+- **Unreviewed failure labels.** The v2 `failure_labels.csv` in
+  `results/analysis-v2/` has 66 rows and every `manual_label` cell is
+  empty. The v1 file in `results/analysis/` has 88 rows, also with
+  every `manual_label` cell empty. The `suggested_label` values are
   unreviewed hints for hand labelling, not findings.
+- **Results vary by area in v2.** By repo over all models, Rich passed
+  11/18 runs and Celery passed 11/18, Prefect passed 3/9, OpenAI
+  Agents passed 2/30, and FastAPI passed 0/18. This is a measured
+  pattern only. This README does not claim a cause for it.
+- **Prefect sample is small.** Prefect contributes 3 tasks and 9 runs
+  to the v2 grid, so its repo rates carry wide uncertainty.
 - **Task mix and selection.** Click contributes 19 tasks, Werkzeug 10,
-  and Flask 1. Mining accepted small pull requests whose fail-to-pass
-  and pass-to-pass groups validated cleanly, so the set favours small
+  and Flask 1 to the v1 grid. The v2 grid has 10 OpenAI Agents tasks,
+  6 FastAPI tasks, 6 Rich tasks, 6 Celery tasks, and 3 Prefect tasks.
+  Mining accepted small pull requests whose fail-to-pass and
+  pass-to-pass groups validated cleanly, so both sets favour small
   pull requests over larger changes.
-- **Contamination split is partial.** All 30 tasks merged in 2026, from
-  2026-05-21 to 2026-11-12. Measured cutoffs exist only for
+- **Contamination split is partial.** All 30 v1 tasks merged in 2026,
+  from 2026-05-21 to 2026-11-12. Measured cutoffs exist only for
   `deepseek-v4.1-flash` (2025-05) and `minimax-m3` (2025-01), and both
-  models fall entirely after their cutoffs. No cutoff was measured for
-  `glm-5.3` or `qwen3.7-plus`, so those rows stay `unknown_cutoff`.
-- **Ranking is uncertain.** Each model has 30 runs. The Wilson intervals
-  overlap for the leading models, so the order in the table above is not
-  a settled ranking.
-- **Cost accounting on Go.** The $20 cap counts list cost. The recorded
-  grid spent $5.8978 in list cost, consumed $3.4454 of allowance, and
-  billed $0. List cost, billed cost, and allowance consumed stay in
-  separate columns.
+  models fall entirely after their cutoffs in v1. No cutoff was
+  measured for `glm-5.3` or `qwen3.7-plus`, so those rows stay
+  `unknown_cutoff`. Among the v2 models, only `deepseek-v4.1-flash`
+  has a measured cutoff, so the v2 split stays partial too.
+- **Ranking is uncertain.** Each v2 model has 31 runs. The Wilson
+  intervals overlap at n=31 per model, so the order in the table
+  above is not a settled ranking.
+- **Cost accounting on Go.** The $20 cap counts list cost. The v2
+  grid spent $0.4242 in list cost, consumed $0.3248 of allowance, and
+  billed $0. The v1 grid spent $5.8978 in list cost, consumed $3.4454
+  of allowance, and billed $0. List cost, billed cost, and allowance
+  consumed stay in separate columns.
+- **Free model cost.** Muse Ember 1.1 Free has a list cost of $0
+  because the model is free. Cost per solved for that model is $0 and
+  is not a cash comparison with the paid models, so read
+  cost-per-solved rankings across free and paid models with that in
+  mind.
 - **Docker and network.** Image builds need network access for package
   installs. Graded containers run offline with network set to none.
-- **Reruns are the source of truth.** The results database and run logs
+- **Reruns are the source of truth.** The results databases and run logs
   under `results/` are gitignored. A fresh checkout has no recorded
   numbers until you rerun the grid and the analysis. The generated
-  files under `site/` are tracked snapshots of one recorded grid.
+  files under `site/` are tracked snapshots of the v2 grid with the
+  v1 grid as an appendix.
 - **Plain generated HTML.** The site is one generated page with inline
   CSS and JavaScript. It uses no framework and loads no external assets.
   Task filtering runs in the browser only.
@@ -255,8 +302,9 @@ uv run python -m harness.run \
   --seeds 0 --concurrency 3 --max-steps 18 --budget-usd 20
 ```
 
-That command is the planned full grid. It was not run for Phase 5. The
-budget is a list cost cap. Go billed cost stays 0 within allowance
+That command was the planned full grid in Phase 5 and Phase 5 did not
+run it. Phase 6 records the completed v1 grid from it. The budget is a
+list cost cap. Go billed cost stays 0 within allowance
 limits, and billed and allowance spend are tracked in separate columns
 instead of counting toward the cap.
 
@@ -272,7 +320,7 @@ the agent. A rerun with a larger budget retries those rows.
 Seed handling has a limit worth stating plainly. The seed is recorded
 and forms part of each run id, but `call_model` takes no seed
 parameter, so different seeds would send the same prompts with only a
-different session id. The planned full grid therefore uses seed `0`
+different session id. The full grid therefore used seed `0`
 only. Treat different seeds as repeats, not as independent samples.
 
 A bounded Phase 5 smoke run used `deepseek-v4.1-flash`, one task, three
@@ -316,6 +364,30 @@ and does not claim a cause for it. `failure_labels.csv` carries a
 `suggested_label` from simple deterministic rules next to an empty
 `manual_label` column. The suggestions are unreviewed hints for hand
 labelling, not findings, until a person fills in `manual_label`.
+
+## Phase 8 v2 grid and site
+
+Phase 8 closes out the v2 grid. Mining added 31 tasks in five areas
+to `tasks/`, and the grid staged those tasks by repo prefix into a
+temp tasks dir because `harness.run --limit-tasks` cannot select by
+repo. The run produced 93 completed runs over 31 tasks and 3 models
+at seed 0 in `results/runs-v2.sqlite`, with logs in
+`results/runs-v2/`. Analysis lands in `results/analysis-v2/` and
+keeps the same metric definitions as v1, including completed-only
+rates and Wilson intervals.
+
+On that grid, 27 of 93 runs passed. `glm-5.3-flash` passed 13/31,
+`deepseek-v4.1-flash` passed 9/31, and `muse-ember-1.1-free` passed
+5/31. Reason counts were `no_patch` 57, `passed` 27, and
+`wrong_behaviour` 9. Stop counts were `max_steps` 74 and
+`submitted` 19. List cost was $0.4242, allowance consumed was
+$0.3248, and billed cost was $0.
+
+The site now shows v2 as the primary dataset. Charts and the task
+browser come from v2, and a muted appendix section near the end
+shows the v1 headline and by-model table from `results/analysis/`
+and `results/runs.sqlite`. Appendix charts are not copied into the
+site. `site/data.json` carries `primary` and `appendix` objects.
 
 ## Limitations at Phase 3
 

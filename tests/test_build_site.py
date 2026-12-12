@@ -62,16 +62,36 @@ def test_build_site_writes_page_data_and_charts(tmp_path):
     )
     db.close()
 
+    appendix_db_path = tmp_path / "runs-appendix.sqlite"
+    appendix_db = init_db(appendix_db_path)
+    _insert(
+        appendix_db,
+        "run-old1",
+        "task-a",
+        "appendix-model-x",
+        True,
+        "passed",
+        0.50,
+    )
+    appendix_db.close()
+
     out = tmp_path / "site"
-    analysis_dir = tmp_path / "analysis"
     result = build_site_main(
         [
             "--db",
             str(db_path),
             "--tasks-dir",
             str(tasks_dir),
+            "--runs-dir",
+            str(tmp_path / "runs"),
             "--analysis-dir",
-            str(analysis_dir),
+            str(tmp_path / "analysis"),
+            "--appendix-db",
+            str(appendix_db_path),
+            "--appendix-runs-dir",
+            str(tmp_path / "runs-appendix"),
+            "--appendix-analysis-dir",
+            str(tmp_path / "analysis-appendix"),
             "--out",
             str(out),
         ]
@@ -80,23 +100,40 @@ def test_build_site_writes_page_data_and_charts(tmp_path):
     assert result == 0
     page = (out / "index.html").read_text(encoding="utf-8")
     assert "3 of 4 runs passed" in page
+    assert "appendix-model-x" in page
+    assert "V1 appendix" in page
     assert "task-a" in page
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "<script>alert(1)</script>" not in page
+    for control_id in (
+        "task-search",
+        "task-repo-filter",
+        "task-result-filter",
+        "task-count",
+        "task-empty",
+    ):
+        assert f'id="{control_id}"' in page
+    assert "All areas" in page
+    assert "All outcomes" in page
 
     data = json.loads((out / "data.json").read_text(encoding="utf-8"))
-    assert data["headline"]["overall_passed"] == 3
-    assert len(data["by_model"]) == 2
-    assert {row["task_id"] for row in data["by_task"]} == {
+    assert data["primary"]["headline"]["overall_passed"] == 3
+    assert len(data["primary"]["by_model"]) == 2
+    assert {row["task_id"] for row in data["primary"]["by_task"]} == {
         "task-a",
         "task-b",
     }
     task_a = next(
-        row for row in data["by_task"] if row["task_id"] == "task-a"
+        row
+        for row in data["primary"]["by_task"]
+        if row["task_id"] == "task-a"
     )
     assert task_a["fail_to_pass_count"] == 1
     assert task_a["passed_count"] == 2
     assert task_a["results"][0]["list_cost"] == 0.10
+    assert data["appendix"]["headline"]["overall_passed"] == 1
+    assert data["appendix"]["by_model"][0]["model"] == "appendix-model-x"
+    assert "by_task" in data["appendix"]
 
     for chart in (
         "pass_rate_by_model.png",

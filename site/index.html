@@ -4,229 +4,600 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>agent-bench results</title>
-<style>body { font-family: system-ui, sans-serif; margin: 0; color: #1a1a1a; }
-main, header .inner, footer .inner { max-width: 960px; margin: 0 auto; padding: 1rem; }
+<style>:root {
+  --bg: #f7f8fa; --surface: #ffffff; --text: #17202a; --muted: #46536a;
+  --border: #c3cad4; --accent: #2456c8; --accent-2: #7c3aed;
+  --track: #dde3ec; --pass-bg: #e3f4e7; --pass-text: #14532d;
+  --pass-border: #2e7d46; --fail-text: #9b2226; --focus: #005fcc;
+  --hero-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151c; --surface: #1b212c; --text: #eef2f8; --muted: #b7c2d4;
+    --border: #3d4759; --accent: #7aa5ff; --accent-2: #b79bff;
+    --track: #2b3446; --pass-bg: #173626; --pass-text: #a7e8bd;
+    --pass-border: #4cc27a; --fail-text: #ffabae; --focus: #9ec1ff;
+  }
+}
+body {
+  font-family: system-ui, sans-serif; margin: 0;
+  background: var(--bg); color: var(--text);
+}
+main, header .inner, footer .inner, nav .inner {
+  max-width: 1080px; margin: 0 auto; padding: 1rem;
+}
+.skip-link {
+  position: absolute; left: -9999px; top: 0.5rem; z-index: 10;
+  background: var(--surface); color: var(--text);
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border);
+}
+.skip-link:focus-visible { left: 0.5rem; }
+header.hero {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  color: var(--hero-text);
+}
+header.hero p { max-width: 44rem; }
+nav.topnav {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+nav.topnav .inner { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+nav.topnav ul {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 0.25rem 1rem;
+}
+nav.topnav a { color: var(--accent); font-weight: 600; }
+section { margin: 2rem 0; scroll-margin-top: 4.5rem; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1rem; }
 caption { caption-side: top; text-align: left; font-weight: 700; padding: 0.5rem 0; }
-th, td { border: 1px solid #bbb; padding: 0.35rem 0.5rem; text-align: left; }
-thead th { background: #eee; }
+th, td { border: 1px solid var(--border); padding: 0.35rem 0.5rem; text-align: left; }
+thead th { background: var(--track); }
+.table-wrap { overflow-x: auto; }
+.bar {
+  display: block; height: 0.5rem; min-width: 6rem; margin-top: 0.25rem;
+  background: var(--track); border-radius: 999px; overflow: hidden;
+}
+.bar-fill { display: block; height: 100%; background: var(--accent); }
 figure { margin: 1rem 0; }
-figure img { max-width: 100%; height: auto; }
+figure img { max-width: 100%; height: auto; background: var(--surface); }
 figcaption { font-weight: 700; margin-top: 0.35rem; }
 .controls {
   display: flex; flex-wrap: wrap; gap: 1rem;
   align-items: end; margin: 1rem 0;
 }
 .controls .field { display: flex; flex-direction: column; gap: 0.25rem; }
-section.task { border-top: 1px solid #bbb; padding: 1rem 0; }
+.controls input, .controls select {
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); padding: 0.4rem;
+}
+section.task { border-top: 1px solid var(--border); padding: 1rem 0; }
 section.task[hidden] { display: none; }
 .issue { white-space: pre-wrap; }
-.chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.chip { border: 1px solid #888; border-radius: 999px; padding: 0.2rem 0.6rem; }
-.chip.passed { border-color: #1e7d32; background: #e8f5e9; }
-.chip.failed { border-color: #b3261e; background: #fdecea; }
-:focus-visible { outline: 3px solid #005fcc; outline-offset: 2px; }
-dt { font-weight: 700; }
-dd { margin: 0 0 0.5rem; }
+.chips, .stat-chips {
+  list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem;
+}
+.chip, .stat-chip {
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 0.2rem 0.6rem; background: var(--surface);
+}
+.chip.passed {
+  border-color: var(--pass-border); background: var(--pass-bg);
+  color: var(--pass-text);
+}
+.chip.failed { color: var(--fail-text); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+dt { font-weight: 700; color: var(--muted); }
+dd { margin: 0.25rem 0 0; font-size: 1.1rem; }
 dl.stats {
-  display: grid; gap: 0.5rem;
+  display: grid; gap: 0.75rem; padding: 0;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+dl.stats > div {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 0.5rem; padding: 0.75rem;
+}
+section.appendix {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 0.5rem; padding: 1rem; color: var(--muted);
+}
+section.appendix h2 { color: var(--text); }
+footer { border-top: 1px solid var(--border); color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }</style>
 </head>
 <body>
-<header><div class="inner"><h1>agent-bench</h1><p>32 of 120 runs passed (26.7%, 95% Wilson CI 19.6% to 35.2%) at $5.8978 list cost.</p><nav aria-label="Page sections"><ul><li><a href="#summary">Summary</a></li><li><a href="#models">Model results</a></li><li><a href="#charts">Charts</a></li><li><a href="#failures">Failure patterns</a></li><li><a href="#tasks">Tasks</a></li><li><a href="#methods">Methods and limitations</a></li></ul></nav></div></header>
-<main>
-<section id="summary" aria-labelledby="summary-heading"><h2 id="summary-heading">Summary</h2><dl class="stats"><div><dt>Completed runs</dt><dd>120</dd></div><div><dt>Tasks</dt><dd>30</dd></div><div><dt>Models</dt><dd>4</dd></div><div><dt>Overall pass rate</dt><dd>26.7% (95% Wilson CI 19.6% to 35.2%)</dd></div><div><dt>Best model</dt><dd>qwen3.7-plus</dd></div><div><dt>List cost</dt><dd>$5.8978</dd></div><div><dt>Billed</dt><dd>$0.0000</dd></div><div><dt>Allowance consumed</dt><dd>$3.4454</dd></div></dl><p>Best model by pass rate is qwen3.7-plus. Treat the ranking as uncertain. The Wilson intervals at this sample size overlap for the leading models.</p></section>
-<section id="models" aria-labelledby="models-heading"><h2 id="models-heading">Model results</h2><table><caption>Completed runs by model</caption><thead><tr><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Pass rate</th><th scope="col">95% Wilson CI</th><th scope="col">List cost</th><th scope="col">Cost per solved</th><th scope="col">Allowance</th><th scope="col">Avg steps</th><th scope="col">Avg duration</th></tr></thead><tbody><tr><td>qwen3.7-plus</td><td>12/30</td><td>40.0%</td><td>24.6% to 57.7%</td><td>$0.8842</td><td>$0.0737</td><td>$0.8842</td><td>17.1</td><td>223.4 s</td></tr><tr><td>deepseek-v4.1-flash</td><td>10/30</td><td>33.3%</td><td>19.2% to 51.2%</td><td>$0.2778</td><td>$0.0278</td><td>$0.1667</td><td>17.5</td><td>145.8 s</td></tr><tr><td>glm-5.3</td><td>8/30</td><td>26.7%</td><td>14.2% to 44.4%</td><td>$3.3447</td><td>$0.4181</td><td>$1.0034</td><td>18.0</td><td>146.1 s</td></tr><tr><td>minimax-m3</td><td>2/30</td><td>6.7%</td><td>1.8% to 21.3%</td><td>$1.3912</td><td>$0.6956</td><td>$1.3912</td><td>18.0</td><td>188.7 s</td></tr></tbody></table></section>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="hero"><div class="inner"><h1>agent-bench</h1><p>27 of 93 runs passed (29.0%, 95% Wilson CI 20.8% to 38.9%) at $0.4242 list cost.</p><p>Results for the v2 grid, with the v1 grid in the appendix.</p></div></header>
+<nav class="topnav" aria-label="Page sections"><div class="inner"><ul><li><a href="#summary">Summary</a></li><li><a href="#models">Models</a></li><li><a href="#charts">Charts</a></li><li><a href="#failures">Failures</a></li><li><a href="#tasks">Tasks</a></li><li><a href="#appendix">V1 appendix</a></li><li><a href="#methods">Methods</a></li></ul></div></nav>
+<main id="main">
+<section id="summary" aria-labelledby="summary-heading"><h2 id="summary-heading">Summary</h2><dl class="stats"><div><dt>Completed runs</dt><dd>93</dd></div><div><dt>Tasks</dt><dd>31</dd></div><div><dt>Models</dt><dd>3</dd></div><div><dt>Overall pass rate</dt><dd>29.0% (95% Wilson CI 20.8% to 38.9%)</dd></div><div><dt>Best model</dt><dd>glm-5.3-flash</dd></div><div><dt>List cost</dt><dd>$0.4242</dd></div><div><dt>Billed</dt><dd>$0.0000</dd></div><div><dt>Allowance consumed</dt><dd>$0.3248</dd></div></dl><p>Best model by pass rate is glm-5.3-flash. Treat the ranking as uncertain. The Wilson intervals at this sample size overlap for the leading models.</p></section>
+<section id="models" aria-labelledby="models-heading"><h2 id="models-heading">Model results</h2><div class="table-wrap"><table><caption>Completed runs by model</caption><thead><tr><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Pass rate</th><th scope="col">95% Wilson CI</th><th scope="col">List cost</th><th scope="col">Cost per solved</th><th scope="col">Allowance</th><th scope="col">Avg steps</th><th scope="col">Avg duration</th></tr></thead><tbody><tr><td>glm-5.3-flash</td><td>13/31</td><td>41.9%<span class="bar" aria-hidden="true"><span class="bar-fill" style="width:42%"></span></span></td><td>26.4% to 59.2%</td><td>$0.1757</td><td>$0.0135</td><td>$0.1757</td><td>15.4</td><td>107.8 s</td></tr><tr><td>deepseek-v4.1-flash</td><td>9/31</td><td>29.0%<span class="bar" aria-hidden="true"><span class="bar-fill" style="width:29%"></span></span></td><td>16.1% to 46.6%</td><td>$0.2486</td><td>$0.0276</td><td>$0.1491</td><td>17.1</td><td>136.2 s</td></tr><tr><td>muse-ember-1.1-free</td><td>5/31</td><td>16.1%<span class="bar" aria-hidden="true"><span class="bar-fill" style="width:16%"></span></span></td><td>7.1% to 32.6%</td><td>$0.0000</td><td>$0.0000</td><td>$0.0000</td><td>17.2</td><td>90.6 s</td></tr></tbody></table></div></section>
 <section id="charts" aria-labelledby="charts-heading"><h2 id="charts-heading">Charts</h2><figure><img src="charts/pass_rate_by_model.png" alt="Bar chart of pass rate by model with 95 percent Wilson confidence intervals"><figcaption>Pass rate by model</figcaption></figure><figure><img src="charts/cost_per_solved.png" alt="Bar chart of list cost per solved task by model"><figcaption>List cost per solved task</figcaption></figure><figure><img src="charts/steps_by_model.png" alt="Box plot of steps used per run by model"><figcaption>Steps by model</figcaption></figure></section>
-<section id="failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure patterns</h2><p>74 of 76 no_patch runs stopped at max_steps, and max_steps accounts for 109 of 120 completed runs. This section reports that overlap only and does not claim a cause for it.</p><table><caption>Reason counts</caption><thead><tr><th scope="col">Reason</th><th scope="col">Runs</th></tr></thead><tbody><tr><td>no_patch</td><td>76</td></tr><tr><td>passed</td><td>32</td></tr><tr><td>wrong_behaviour</td><td>11</td></tr><tr><td>broke_other_tests</td><td>1</td></tr></tbody></table><table><caption>Stop reason counts</caption><thead><tr><th scope="col">Stop reason</th><th scope="col">Runs</th></tr></thead><tbody><tr><td>max_steps</td><td>109</td></tr><tr><td>submitted</td><td>8</td></tr><tr><td>timeout</td><td>2</td></tr><tr><td>no_tool_call</td><td>1</td></tr></tbody></table><p>88 manual labels are pending. Suggested labels in failure_labels.csv are unreviewed hints, not findings.</p></section>
-<section id="tasks" aria-labelledby="tasks-heading"><h2 id="tasks-heading">Tasks</h2><div class="controls"><div class="field"><label for="task-search">Search tasks</label><input type="search" id="task-search" name="q" autocomplete="off"></div><div class="field"><label for="task-repo-filter">Repository</label><select id="task-repo-filter" name="repo"><option value="">All repos</option><option value="pallets/click">pallets/click</option><option value="pallets/flask">pallets/flask</option><option value="pallets/werkzeug">pallets/werkzeug</option></select></div><div class="field"><label for="task-result-filter">Result</label><select id="task-result-filter" name="result"><option value="all">All tasks</option><option value="passed-any">Passed by any model</option><option value="failed-all">Failed by all models</option></select></div></div><p id="task-count" aria-live="polite">30 tasks</p><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-0"><h3 id="task-heading-0">click__pr-3484</h3><p>Repository: pallets/click. Merged at: 2026-05-21T15:20:36Z. Fail-to-pass tests: 5. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3484">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+<section id="failures" aria-labelledby="failures-heading"><h2 id="failures-heading">Failure patterns</h2><p>57 of 57 no_patch runs stopped at max_steps, and max_steps accounts for 74 of 93 completed runs. This section reports that overlap only and does not claim a cause for it.</p><h3>Reasons</h3><ul class="stat-chips"><li class="stat-chip">no_patch: 57</li><li class="stat-chip">passed: 27</li><li class="stat-chip">wrong_behaviour: 9</li></ul><h3>Stop reasons</h3><ul class="stat-chips"><li class="stat-chip">max_steps: 74</li><li class="stat-chip">submitted: 19</li></ul><p>66 manual labels are pending. Suggested labels in failure_labels.csv are unreviewed hints, not findings.</p></section>
+<section id="tasks" aria-labelledby="tasks-heading"><h2 id="tasks-heading">Tasks</h2><div class="controls"><div class="field"><label for="task-search">Search tasks</label><input type="search" id="task-search" name="q" autocomplete="off"></div><div class="field"><label for="task-repo-filter">Area</label><select id="task-repo-filter" name="repo"><option value="">All areas</option><option value="PrefectHQ/prefect">PrefectHQ/prefect</option><option value="Textualize/rich">Textualize/rich</option><option value="celery/celery">celery/celery</option><option value="fastapi/fastapi">fastapi/fastapi</option><option value="openai/openai-agents-python">openai/openai-agents-python</option></select></div><div class="field"><label for="task-result-filter">Outcome</label><select id="task-result-filter" name="result"><option value="all">All outcomes</option><option value="passed-any">Passed by any model</option><option value="failed-all">Failed by all</option></select></div></div><p id="task-count" aria-live="polite">31 tasks</p><p id="task-empty" hidden>No tasks match the current filters.</p><section class="task" data-repo="celery/celery" data-passed-count="0" aria-labelledby="task-heading-0"><h3 id="task-heading-0">celery__pr-11146</h3><p>Repository: celery/celery. Merged at: 2026-11-28T08:45:53Z. Fail-to-pass tests: 5. Passed 0 of 3 models. <a href="https://github.com/celery/celery/pull/11146">Pull request</a></p><details><summary>Issue text</summary><p class="issue">## Description
 
-Click 8.4.0 moved `set_parameter_source()` to after `process_value()` when fixing flag-group arbitration ([#3403](https://github.com/pallets/click/issues/3403), [#3404](https://github.com/pallets/click/pull/3404)). That broke a case wasn&#x27;t meant to change: anything that calls `get_parameter_source()` during type conversion or in an eager callback saw `None`, even though `consume_value()` had already figured out where the value came from ([#3458](https://github.com/pallets/click/issues/3458)).
+Fixes #6794 (as invited by @auvipy in
+[#6794](https://github.com/celery/celery/issues/6794#issuecomment-7058546621)).
 
-This is affecting Flask: with Click 8.4.0, `FLASK_DEBUG=1` in the environment was ignored because `_set_debug` runs as an eager callback and could no longer see that the `--debug` flag was only at its default ([pallets/flask#6025](https://github.com/pallets/flask/issues/6025)).
+When the iterable underlying a `regen()` raises a non-`StopIteration`
+exception mid-iteration, the `_regen` instance keeps `__done = False` but
+forgets the failure. Re-iterating then replays the cached elements **and
+pulls again from the repeatable iterable**, yielding every already-yielded
+element a second time, the duplication reported in the issue. This is
+tracked by the xfailing `test_partial_reconcretisation` (added by #6789).
 
-The fix is to record the source right after `consume_value()` and before `process_value()`, matching 8.3.3 timing for callbacks and custom types. Flag-group arbitration is the same as today.
+### What changes
 
-There is a second, narrower issue on the same code path: recording the source early means a *losing* option in a feature-switch group briefly overwrites `_parameter_source` before arbitration runs.  I am solving it by restoring the previous source when an option loses the slot. That path is easy to miss in tests (shared `opts` may give the loser the same source as the winner), so there is a dedicated case in `test_bool_flag_group_parameter_source`. More detail is in the comments around `handle_parse_result`.
+- `_regen` records the exception on the instance (`__error`) via a `__pull()`
+  helper used by **all three pull sites**: `__iter__()`, `__lookahead_consume()`
+  and the `data` property (whose `extend(self.__it)` had the same re-pull
+  behaviour: a mid-`extend` exception left a partial cache and a later access
+  re-extended, duplicating again).
+- Once an error is recorded, later iterations replay the cached prefix and
+  **re-raise the same exception** instead of pulling again.
+- The recorded exception keeps its original traceback. `__raise_if_errored()`
+  re-raises with `with_traceback()`, and `__iter__()` uses that helper, so
+  replays don&#x27;t append frames to the same exception.
+- `test_partial_reconcretisation` is un-xfailed with assertions for the fixed
+  behaviour: cached elements are replayed, the same error is raised again, and
+  the instance is still not marked `done`.
 
-fixes [#3458](https://github.com/pallets/click/issues/3458)
+### Behaviour choice
 
-### Tests added / updated
+The issue&#x27;s &quot;Expected Behavior&quot; was left as *needs discussion*. Re-pulling is
+the duplication bug itself, and silently stopping after the cache would turn a
+failed pipeline into a partial success with no error, so this PR replays the
+cache and re-raises. If maintainers prefer `StopIteration` after the cached
+prefix instead, the change is a one-line switch in `__raise_if_errored()`.
 
-- `tests/test_defaults.py` — issue repro (`ParamType.convert`), eager callback, Flask-style `_set_debug` guard
-- `tests/test_options.py` — `test_bool_flag_group_parameter_source` (includes a loser-restore case with `envvar`, not only CLI + `default_map`)</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0077</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0905</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0615</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0577</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-1"><h3 id="task-heading-1">click__pr-3493</h3><p>Repository: pallets/click. Merged at: 2026-05-21T22:46:00Z. Fail-to-pass tests: 1. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3493">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Previously, an empty byte string could cause an exception if `nl=True`.
+Generator bases change behaviour on this error path too. A generator cannot be
+pulled twice, so these bases never had the duplication bug. On main, after a
+mid-iteration error, re-iterating returns the cached prefix and marks the regen
+done. With this PR it replays the prefix and re-raises the error. Celery uses
+this path in `canvas.py`, for example `regen(give(t) for t in tasks)` and
+`regen(signature(t, app=app) for t in tasks)`. Re-raising is more honest, but a
+maintainer should sign off on the choice.
 
-This PR narrows the type scope of `out`, to `bytes() | bytearray() | str` and handles all cases exhaustively.
+### Behaviour of non-error paths
 
-We also change from `typing.Any`, which effectively disables typing for a variable, to `object`, which is more restrictive. See  https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object for more.
+Unchanged: no exceptions means identical iteration, caching, `data` and `map()`
+behaviour as before (verified by the full existing suites below).
 
-fixes #3487</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0111</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1946</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0500</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0239</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-2"><h3 id="task-heading-2">click__pr-3504</h3><p>Repository: pallets/click. Merged at: 2026-05-23T07:05:17Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3504">Pull request</a></p><details><summary>Issue text</summary><p class="issue">See #3502 for details.
+## Testing
 
-This PR reverts the changes introduced in #3126 and properly handles multi-line help strings by quoting `\n` and replacing `\t` with a space.
+- `test_partial_reconcretisation` (un-xfailed) fails on unmodified `main` and
+  passes with the change, verified with the reverse-patch recipe from AGENTS.md.
+- `test_replayed_error_traceback_does_not_grow` replays three times and asserts
+  the extracted traceback length stays constant. It grew 8 to 12 before the fix.
+- `python -m pytest t/unit/utils t/unit/tasks/test_canvas.py` returns 1039
+  passed, 108 skipped (`canvas.py` is the main `regen()` consumer).
+- `pre-commit run` on the changed files passes all hooks.
 
-According to the [Fish documentation](https://fishshell.com/docs/current/cmds/complete.html):
+Not tested: integration/smoke (no broker involved, this is a pure
+`celery.utils.functional` behaviour change, exercised at unit level).</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: wrong_behaviour, 18 steps, $0.0195</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 18 steps, $0.0081</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="celery/celery" data-passed-count="2" aria-labelledby="task-heading-1"><h3 id="task-heading-1">celery__pr-11147</h3><p>Repository: celery/celery. Merged at: 2026-11-28T09:06:02Z. Fail-to-pass tests: 2. Passed 2 of 3 models. <a href="https://github.com/celery/celery/pull/11147">Pull request</a></p><details><summary>Issue text</summary><p class="issue">## Description
 
-&gt; Command substitutions found in ARGUMENTS should return a newline-
-&gt; separated list of arguments, and each argument may optionally have a tab
-&gt; character followed by the argument description.
+Refs #9318.
 
-fix #3043 and #3502</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0251</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1695</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0820</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0524</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-3"><h3 id="task-heading-3">click__pr-3507</h3><p>Repository: pallets/click. Merged at: 2026-05-27T16:23:34Z. Fail-to-pass tests: 2. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3507">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This PR show optional subcommands in the help screen as `[COMMAND]` instead of `COMMAND`.
+When a task raises `SystemExit` or `KeyboardInterrupt`, `build_tracer` re-raises it, and `apply_target` reports the exit as a `WorkerLostError`. The failure went to the request&#x27;s success callback as a bare `ExceptionInfo`. `Request.on_success` unpacks a `(failed, retval, runtime)` tuple, so it raised `TypeError` before `task_ready()` ran. The request stayed in `state.active_requests` and `state.requests` forever.
 
-The [bracket syntax is a convention described in POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html) for optional argument and operands. There is no subcommand concept in POSIX, so a subcommand in the context of Click can be considered as an operand as it is positioned after the CLI invokation.
+I reproduced this through a real worker on main:
 
-Closes #3059.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0082</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0749</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0242</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0199</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-4"><h3 id="task-heading-4">click__pr-3508</h3><p>Repository: pallets/click. Merged at: 2026-05-23T08:21:30Z. Fail-to-pass tests: 2. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3508">Pull request</a></p><details><summary>Issue text</summary><p class="issue">My intention was to merge https://github.com/pallets/click/pull/3504 to `stable` to include it for the upcoming 8.4.2 release, but was distracted by the topic of the PR itself and forgot to retarget the base branch of the PR from `main` to `stable`. This is the well known issue discussed at https://github.com/pallets/click/discussions/3337.
+| Pool | Before |
+| --- | --- |
+| `solo` | Worker stops with `Unrecoverable error: TypeError`; request left in `active_requests` |
+| `threads` | Worker keeps running; request stays in `active_requests`; `result.get()` times out |
 
-To fix this, this PR just cherry-pick the c3535905 commit from `main` and target `stable` inclusion. The next sync of `stable` to `main` will be clean and be reconciled automaticcaly by a forward-merge.
+## What changes
 
-As a bonus, I added the missing changelog entry for #3504, updated the admonition and added a regression test.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0105</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0878</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0170</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0146</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-5"><h3 id="task-heading-5">click__pr-3509</h3><p>Repository: pallets/click. Merged at: 2026-05-27T04:53:13Z. Fail-to-pass tests: 2. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3509">Pull request</a></p><details><summary>Issue text</summary><p class="issue">A bug I stumble upon while reviewing https://github.com/pallets/click/pull/3473 : the `(DEPRECATED)` label can be rendered with a leading empty space in certain cases. This PR fix this.
+- `apply_target` now calls the success callback with a failed result tuple, `(1, ExceptionInfo(), 0.0)`. This is the same shape the tracer returns. `on_success` forwards it to `on_failure`, which runs `task_ready()` and records the `WorkerLostError` failure.
+- A new worker-level test starts real `solo` and `threads` workers, submits a task that raises `SystemExit`, then asserts that the request leaves the worker state and that the worker still runs later tasks.
 
-This is likely an edge-case that was missed during https://github.com/pallets/click/pull/3423 review.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: wrong_behaviour, 18 steps, $0.0091</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0859</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0271</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0253</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-6"><h3 id="task-heading-6">click__pr-3533</h3><p>Repository: pallets/click. Merged at: 2026-06-03T16:04:40Z. Fail-to-pass tests: 2. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3533">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Complete the partial fix proposed in https://github.com/pallets/click/pull/3482 for https://github.com/pallets/click/issues/3449.
+## Scope
 
-This PR reproduce the case highlighted in #3449 where a stream that is not managed by the pager machinery is closed by it unconditionally.
+This fixes the leak reached through `apply_target`. It does not by itself explain the #9318 reports where requests stay active for days, since those line up with broker connection errors.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0046</li><li class="chip passed">glm-5.3-flash: passed, 18 steps, $0.0052</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="celery/celery" data-passed-count="2" aria-labelledby="task-heading-2"><h3 id="task-heading-2">celery__pr-11148</h3><p>Repository: celery/celery. Merged at: 2026-11-22T13:40:17Z. Fail-to-pass tests: 2. Passed 2 of 3 models. <a href="https://github.com/celery/celery/pull/11148">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Fixes #11139
 
-As  extra bonuses:
-- replace `_SkipClose` with `utils.KeepOpenFile`
-- document `KeepOpenFile`
-- eliminate a dead `elif isinstance(stream, t.BinaryIO)` branch as non-buffered text streams can be yielded as-is
+Since #10535, `Request._eta_timer_entry` points to the timer `Entry` returned by `call_at()`, and that entry&#x27;s `args` contain the request. So request → entry → request is a cycle: once an ETA/countdown task is done, the request and its message body stay in memory until a full GC pass. With big task arguments and a large heap that adds up quickly, which is what the issue reports.
 
-This is a follow up of #3482 which is a follow up of #3405 which is a follow up of #1572.
+I changed it to keep a `weakref.ref` to the entry instead, in both branches in `strategy.py` (plain ETA and rate-limited), and `Consumer.on_close()` now calls the ref before cancelling. This is safe because the timer&#x27;s own queue already holds the entry until it fires or is cancelled, so cancelling on connection loss and `query_task` still work. I went with this over clearing the attribute in the callbacks because the threaded timer can fire before `strategy.py` has assigned the attribute, which would leave the cycle in place.
 
-CC @ChrisPappalardo @AndreasBackx @craigds</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0072</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1395</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0470</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0342</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="3" aria-labelledby="task-heading-7"><h3 id="task-heading-7">click__pr-3534</h3><p>Repository: pallets/click. Merged at: 2026-05-30T20:23:11Z. Fail-to-pass tests: 1. Passed 3 of 4 models. <a href="https://github.com/pallets/click/pull/3534">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This is a simple fix that let the pager incrementally output the chunks of text produced by a generator instead of waiting for it to flush automatically.
+I also ran the repro from the issue (Redis 7, solo pool, 200 countdown tasks, Python 3.12). On an idle worker the probe reports 2 live requests and `gc.collect()` freeing 30017 objects on main, and 1 live request and 0 freed with this branch.
 
-So in substance, instead of doing *write write write write flush*, we do *write flush write flush write flush...*.
+One thing to be aware of: this relies on the timer keeping the entry alive, which is true for the timers Celery ships. A custom timer that doesn&#x27;t would make `on_close()` skip the cancel.
 
-Closes #3242 and #2542.
+Drafted with help from an AI assistant; I reviewed and understand the change.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0107</li><li class="chip passed">glm-5.3-flash: passed, 18 steps, $0.0043</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="celery/celery" data-passed-count="3" aria-labelledby="task-heading-3"><h3 id="task-heading-3">celery__pr-11156</h3><p>Repository: celery/celery. Merged at: 2026-11-24T12:32:52Z. Fail-to-pass tests: 1. Passed 3 of 3 models. <a href="https://github.com/celery/celery/pull/11156">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Fixes #11138
 
-Context: stumble upon that quick fix while working on https://github.com/pallets/click/pull/3533.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0053</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.1442</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0633</li><li class="chip passed">qwen3.7-plus: passed, 15 steps, $0.0189</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="3" aria-labelledby="task-heading-8"><h3 id="task-heading-8">click__pr-3728</h3><p>Repository: pallets/click. Merged at: 2026-08-09T17:51:57Z. Fail-to-pass tests: 1. Passed 3 of 4 models. <a href="https://github.com/pallets/click/pull/3728">Pull request</a></p><details><summary>Issue text</summary><p class="issue">get_help_option_names() uses a set which is not ordered.
-The return value is used by mkdocs-click making the
-mkdocs-doc package in Debian not reproducible:
+## Description
 
-https://reproduce.debian.net/all/unstable.html#mkdocs-doc</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 17 steps, $0.0032</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.0614</li><li class="chip passed">minimax-m3: passed, 18 steps, $0.0356</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 11 steps, $0.0110</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="3" aria-labelledby="task-heading-9"><h3 id="task-heading-9">click__pr-3739</h3><p>Repository: pallets/click. Merged at: 2026-08-14T18:51:52Z. Fail-to-pass tests: 2. Passed 3 of 4 models. <a href="https://github.com/pallets/click/pull/3739">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Inside `src/click/_termui_impl.py`, the function `get_pager_file` delegates the creation of a tempfile to `_tempfilepager`, which returns a `BinaryIO` object of the opened file:
+Since #10500 (5.7.0), `synloop` drains the event dispatcher connection after every cycle, using `_quick_drain`&#x27;s default 0.1 s timeout. That connection rarely has a frame, so each cycle waits the full 0.1 s. With `worker_prefetch_multiplier=1`, gevent/eventlet workers now take ~100 ms between messages.
+
+This PR drains that connection with a 1 ms timeout. Not 0: on a non-blocking socket, py-amqp busy-loops until the rest of a partly received frame arrives (celery/py-amqp#492). The loop still cycles at least every 2 s (`connection.drain_events(timeout=2.0)`), so broker heartbeats on the dispatcher connection are still read. Prefork workers are unaffected: asynloop only calls `_quick_drain` once at startup, and that call is unchanged.
+
+### Reproduction
+RabbitMQ broker, Redis backend, `-P gevent -c 1`, `worker_prefetch_multiplier=1`, `task_acks_late=True`. 200 no-op tasks sent at once; gap between consecutive results&#x27; `date_done`:
+
+| version | median gap | p90 |
+|---|---|---|
+| 2de9b55^ (just before #10500) | 3.0 ms | 3.7 ms |
+| 5.7.0 | **101.3 ms** | 103.0 ms |
+| `main` (a2d470f19) | **101.4 ms** | 102.8 ms |
+| `main` + this change | 2.0 ms | 2.7 ms |
+
+`git bisect` points to 2de9b55 (#10500).
+
+### Heartbeats
+A worker with `broker_heartbeat=10` and this change, idle for 110 s, had no missed heartbeats on RabbitMQ and ran tasks normally afterwards.
+
+### Tests
+`test_synloop::test_setup_dispatcher_heartbeat` now expects `drain_events(timeout=0.001)`. It fails without the change.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 14 steps, $0.0043</li><li class="chip passed">glm-5.3-flash: passed, 12 steps, $0.0033</li><li class="chip passed">muse-ember-1.1-free: passed, 10 steps, $0.0000</li></ul></section><section class="task" data-repo="celery/celery" data-passed-count="3" aria-labelledby="task-heading-4"><h3 id="task-heading-4">celery__pr-11167</h3><p>Repository: celery/celery. Merged at: 2026-11-28T08:27:25Z. Fail-to-pass tests: 2. Passed 3 of 3 models. <a href="https://github.com/celery/celery/pull/11167">Pull request</a></p><details><summary>Issue text</summary><p class="issue">`cmdline_config_parser` reports the setting name when a value fails to convert — except when the value carries an explicit `(type)` cast, which takes a branch three lines above the one that does it:
 
 ```python
-f = tempfile.NamedTemporaryFile(mode=&quot;wb&quot;, delete=False)
-try:
-    yield t.cast(t.BinaryIO, f), encoding, color
-...
+            cast = re_type.match(value)
+            if cast:
+                type_ = cast.groups()[0]
+                type_ = override_types.get(type_, type_)
+                value = value[len(cast.group()):]
+                value = typemap[type_](value)          # &lt;- no key in the message
+            else:
+                try:
+                    value = NAMESPACES[ns.lower()][key].to_python(value)
+                except ValueError as exc:
+                    # display key name in error message.
+                    raise ValueError(f&#x27;{ns_key!r}: {exc}&#x27;) from exc
 ```
-Which is called by _pager_contextmanager in
+
+So the two spellings of the same mistake produce different diagnostics:
+
+```console
+&gt;&gt;&gt; loader.cmdline_config_parser([&#x27;broker.port=foobar&#x27;])
+ValueError: &#x27;broker_port&#x27;: invalid literal for int() with base 10: &#x27;foobar&#x27;
+
+&gt;&gt;&gt; loader.cmdline_config_parser([&#x27;broker.port=(int)foobar&#x27;])
+ValueError: invalid literal for int() with base 10: &#x27;foobar&#x27;
+```
+
+The second form is the one people reach for when they *do* want to be explicit about the type, and it&#x27;s the one that tells them the least — on the command line (`celery worker --broker.port=(int)foobar`) and in `celery.conf` string overrides the setting name is exactly what&#x27;s missing, and `invalid literal for int()` on its own doesn&#x27;t say which of a dozen numeric settings is wrong. Note `override_types` means the cast can also be written as `(float)`/`(bool)`/any key of `typemap`, so this isn&#x27;t limited to `int`.
+
+The sibling&#x27;s comment — &quot;display key name in error message&quot; — describes the intent of the whole function, so the cast branch is the one that was missed.
+
+## Fix
+
+Wrap the cast in the same `try`, so both branches raise the same shape:
+
 ```python
-...
-if pager_cmd_parts:
-        if WIN:
-            return _tempfilepager(pager_cmd_parts, color)
-        return _pipepager(pager_cmd_parts, color)
-...
-    if WIN or sys.platform.startswith(&quot;os2&quot;):
-        return _tempfilepager([&quot;more&quot;], color)
-    return _pipepager([&quot;less&quot;], color)
+                try:
+                    value = typemap[type_](value)
+                except ValueError as exc:
+                    # display key name in error message.
+                    raise ValueError(f&#x27;{ns_key!r}: {exc}&#x27;) from exc
 ```
-In the end `get_pager_file`
+
+`KeyError` is deliberately left alone: `typemap[type_]` is only reached for a `(type)` that `re_type` matched, so an unknown name there is a programming error in `override_types`, not user input, and the existing behaviour of raising is unchanged.
+
+## Tests
+
+Two cases in `t/unit/app/test_loaders.py`: the cast path with a bad value (`broker.port=(int)foobar` must mention `&#x27;broker_port&#x27;`) and the cast path with a good value (which must still actually cast, so the guard isn&#x27;t papering over a broken branch).
+
+- Red, with only the tests added: `1 failed, 30 passed` (`DID NOT MATCH &quot;&#x27;broker_port&#x27;: &quot;`)
+- Green: `31 passed`
+- Whole unit suite (`pytest t/unit`, no `--deselect` except the pytester one noted below): `5323 passed, 119 skipped, 2 xfailed, 0 failed` before, `5325 passed` after — the two extra are the new tests. `comm -3` of the FAILED/ERROR sets between the two trees is **empty**.
+  - `t/unit/contrib/test_pytest.py::test_pytest_celery_marker_registration` is deselected for this run only: it runs a nested pytest in-process, which leaves a `run_server` daemon thread behind and makes `t/unit/conftest.py`&#x27;s autouse `threads_not_lingering` teardown fail for every subsequent test. Without the deselect both trees show `38 failed, 5286 passed, 3160 errors` and `comm -3` is still empty; the 38 are `t/unit/backends/test_gcs.py` (`You must install google-cloud-firestore`), and installing `requirements/extras/gcs.txt` makes that file green.
+- 14 legal configurations across both branches and six namespaces (`broker`, `result`, `task`, `worker`, `beat`, `redis`), covering `bool`/`int`/`str`/`dict`: output byte-identical before and after. Three illegal inputs keep raising `ValueError`, only the message changes.
+- Lint at the pinned versions: `flake8 7.4.1` (+`flake8-docstrings`, `pydocstyle`), `isort 9.0.2 --check-only`, `pyupgrade 3.21.2 --py38-plus`, `codespell 2.4.3`, `mypy 2.4.0` — all clean on both trees, and `celery/loaders/base.py` reports the same 28 mypy errors before and after (pre-existing, and the file isn&#x27;t in CI&#x27;s mypy `files` list).
+
+Two things I deliberately did not change: `typemap[type_]`&#x27;s `KeyError` (unreachable for user input — `re_type` only matches a known name) and a `(bool)` cast raising `TypeError` instead of `ValueError` (the sibling branch catches only `ValueError` too, so changing it would break the symmetry this PR is about).
+
+## AI disclosure
+
+Written with an AI coding assistant (Claude), used to compare the two branches and run the before/after check. Reviewed by hand.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0031</li><li class="chip passed">glm-5.3-flash: passed, 18 steps, $0.0059</li><li class="chip passed">muse-ember-1.1-free: passed, 10 steps, $0.0000</li></ul></section><section class="task" data-repo="celery/celery" data-passed-count="1" aria-labelledby="task-heading-5"><h3 id="task-heading-5">celery__pr-11175</h3><p>Repository: celery/celery. Merged at: 2026-11-29T06:19:27Z. Fail-to-pass tests: 2. Passed 1 of 3 models. <a href="https://github.com/celery/celery/pull/11175">Pull request</a></p><details><summary>Issue text</summary><p class="issue">## Description
+
+Fixes https://github.com/celery/celery/issues/11174.
+
+This PR skips empty groups when piping task signatures so the next task receives the previous task&#x27;s result.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0092</li><li class="chip passed">glm-5.3-flash: passed, 16 steps, $0.0045</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-6"><h3 id="task-heading-6">fastapi__pr-16557</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-20T22:19:33Z. Fail-to-pass tests: 7. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16557">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Fix `AliasChoices` extraction for form models
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0090</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0059</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-7"><h3 id="task-heading-7">fastapi__pr-16560</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-21T07:13:30Z. Fail-to-pass tests: 10. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16560">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Fix `AliasChoices` for path parameters
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0051</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0062</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-8"><h3 id="task-heading-8">fastapi__pr-16562</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-21T07:43:58Z. Fail-to-pass tests: 5. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16562">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Respect model alias settings for query, header, and cookie parameters
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0064</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0063</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-9"><h3 id="task-heading-9">fastapi__pr-16564</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-21T08:05:32Z. Fail-to-pass tests: 6. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16564">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Fix validation error locations for form and file `AliasChoices`
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0092</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0070</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-10"><h3 id="task-heading-10">fastapi__pr-16579</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-21T17:31:35Z. Fail-to-pass tests: 3. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16579">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Preserve form media types in OpenAPI
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0055</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0082</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="fastapi/fastapi" data-passed-count="0" aria-labelledby="task-heading-11"><h3 id="task-heading-11">fastapi__pr-16598</h3><p>Repository: fastapi/fastapi. Merged at: 2026-10-22T19:02:06Z. Fail-to-pass tests: 4. Passed 0 of 3 models. <a href="https://github.com/fastapi/fastapi/pull/16598">Pull request</a></p><details><summary>Issue text</summary><p class="issue">🐛 Fix OpenAPI schemas for standalone nullable form unions
+
+## AI Disclaimer
+
+Made with the help of AI, using Codex with `gpt-6-astra`, manually reviewed.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0056</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0048</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-12"><h3 id="task-heading-12">openai-agents-python__pr-6663</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T04:27:56Z. Fail-to-pass tests: 9. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6663">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This pull request fixes a retry path that could repeat a hosted MCP operation when the response was lost. Both Runner modes now check the resolved tools and filtered input for a hosted MCP tool or an `mcp_approval_response`, even without a conversation or response ID.
+
+For these requests, the SDK disables automatic OpenAI client retries and the `conversation_locked` fallback. A timeout, an HTTP status alone, or an unrelated exception cannot authorize replay. The existing policy can still retry a provider-confirmed safe failure or explicitly accept a provider-marked unsafe failure on a non-streamed request without a local side-effect veto. WebSocket recovery before sending remains available.
+
+### Test plan
+
+- Verified request counts with mocked HTTP and WebSocket transports, including approval resume, input filtering, safe retries, and ambiguous failures.
+- Passed 730 focused tests and the full verification script with 13,638 tests passed and 96 skipped.
+
+### Issue number
+
+Related to openai/openai-agents-js#2711.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0096</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0104</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="1" aria-labelledby="task-heading-13"><h3 id="task-heading-13">openai-agents-python__pr-6665</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T07:18:14Z. Fail-to-pass tests: 1. Passed 1 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6665">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This pull request fixes how local MCP tools pass structured results to the next model turn.
+
+### Summary
+
+With `use_structured_content=True`, the SDK treated `0`, `0.0`, and `false` as missing and sent `&quot;[]&quot;` when the server returned no content blocks. The adapter now serializes these values as JSON. Empty containers and error results still fall back to content blocks.
+
+### Test plan
+
+- Confirmed all three runner regression cases fail on main and pass with the fix.
+- Verified integer and boolean results with a local MCP 2.3.0 stdio server and `ScriptedModel`.
+- Ran the MCP v2 compatibility suite and the full SDK verification stack.
+
+### Issue number
+
+Fixes #6664</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0107</li><li class="chip passed">glm-5.3-flash: passed, 18 steps, $0.0055</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-14"><h3 id="task-heading-14">openai-agents-python__pr-6669</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T08:00:20Z. Fail-to-pass tests: 3. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6669">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This pull request fixes a bug that let UnixLocal commands keep modifying the workspace after callers cancelled `session.exec()`.
+
+### Summary
+
+Keep ownership of the subprocess during pipe setup and stop the live leader and its process group on cancellation. Close the local pipe readers and bound the wait for the direct child so detached jobs cannot delay cancellation indefinitely. Preserve the original `CancelledError` and its message across repeated cancellation.
+
+Keep command launch and timeout behavior intact. Cancellation skips an exited leader&#x27;s old group. A command timeout still signals the group when a background child holds a pipe open after the shell exits.
+
+### Test plan
+
+- Reproduced both cancellation failures before the fix. Verified 11 focused cases on native macOS with Python 3.13, including concurrent commands, detached writers and cancellation immediately after timeout.
+- Ran the full verification script in the Codex sandbox. 13,804 tests passed and 106 were skipped.
+- Linux and uvloop were not exercised locally.
+
+### Issue number
+
+Fixes #6519
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0066</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 18 steps, $0.0095</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-15"><h3 id="task-heading-15">openai-agents-python__pr-6672</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T19:58:04Z. Fail-to-pass tests: 1. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6672">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+The demo loop printed agent messages, tool output and approval prompts directly to the terminal. A control character in those values could move the cursor or change what the user sees before approving a call.
+
+The loop now shows those control characters as visible escapes. It preserves tabs and newlines. Only the displayed text changes. Tools, the runner and subsequent turns receive the original values.
+
+### Test plan
+
+Ran 12 focused tests covering streamed and completed output, tool activity, approval prompts and the values passed to the application.
+
+The local Python verification suite passed 13,903 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0135</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 14 steps, $0.0043</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-16"><h3 id="task-heading-16">openai-agents-python__pr-6673</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T18:54:00Z. Fail-to-pass tests: 6. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6673">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+ZIP extraction and TAR snapshot validation repeatedly hashed entire parent paths. This made validation expensive for deep directory trees.
+
+Both paths now reuse the component index from TAR extraction. The index checks one part of the path at a time. It preserves the order of validation and the existing conflict errors without adding size or depth limits.
+
+### Test plan
+
+All three tests that count validation work failed on the original code. The focused suite passed 145 tests with the new index. Seven compatibility cases also passed on the original code.
+
+The local Python verification suite passed 13,910 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0084</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0103</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="1" aria-labelledby="task-heading-17"><h3 id="task-heading-17">openai-agents-python__pr-6674</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T19:58:49Z. Fail-to-pass tests: 1. Passed 1 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6674">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+When a Realtime frame contained invalid JSON, the parser exception kept the original frame even with model data logging disabled. Listeners could still read the frame from the error event.
+
+With redaction enabled, listeners now receive a fresh `JSONDecodeError` with the parser message, an empty document and offset zero. The original position and traceback are unavailable in that mode. Enabling model data logging preserves the original exception.
+
+### Test plan
+
+Ran 162 focused tests. They check the error delivered to listeners for text and binary frames under both logging settings.
+
+The local Python verification suite passed 13,905 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0062</li><li class="chip passed">glm-5.3-flash: passed, 7 steps, $0.0015</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-18"><h3 id="task-heading-18">openai-agents-python__pr-6676</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T20:06:15Z. Fail-to-pass tests: 1. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6676">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+After an MCP server reconnected, the SDK used the first matching tool in the new listing. If the server listed that name twice, the order of the results determined which definition the SDK used.
+
+Recovery now checks the full listing before it dispatches the call. It rejects ambiguous matches for the requested name. A single match still goes through the existing validation, and duplicates for unrelated names do not block the call.
+
+### Test plan
+
+Six regression cases failed on the original code. The focused suite passed 68 tests and skipped one. It covers duplicates across pages, unrelated names and successful recovery.
+
+The local Python verification suite passed 13,911 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0078</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0070</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-19"><h3 id="task-heading-19">openai-agents-python__pr-6677</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T19:58:02Z. Fail-to-pass tests: 3. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6677">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+UnixLocal read its workspace fingerprint helper from a local file at execution time. Changes to that file could change what the shell ran.
+
+UnixLocal now passes the packaged script directly to the shell and supplies workspace arguments separately. The fingerprint algorithm and cache location stay the same. Remote sandboxes continue to use their installed helper.
+
+### Test plan
+
+Three regression checks failed before the fix. All five focused checks and 127 released API checks passed on Linux. Built a wheel from the source distribution, installed it offline and verified the packaged helper. Native macOS remains untested. A file lease fixture failed on the first full run and passed in isolation and on rerun.
+
+The local Python verification suite passed 13,904 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0080</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0111</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-20"><h3 id="task-heading-20">openai-agents-python__pr-6684</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T23:46:31Z. Fail-to-pass tests: 1. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6684">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+After #6674 removed malformed frames from JSON errors, the session iterator could still retain an earlier event in the traceback. An error handler could read previous model output even when model data logging was disabled.
+
+The parser now marks the replacement `JSONDecodeError` as redacted. The session then clears the retained context through its existing redaction path. Callers that enable model data logging still receive the original diagnostics.
+
+### Test plan
+
+The regression test first delivers a valid event, then a malformed frame. It reproduced the leak on `main` and now passes with both logging settings. All 171 focused tests passed.
+
+The full local verification suite passed 13,977 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0081</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0088</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="openai/openai-agents-python" data-passed-count="0" aria-labelledby="task-heading-21"><h3 id="task-heading-21">openai-agents-python__pr-6686</h3><p>Repository: openai/openai-agents-python. Merged at: 2026-12-11T23:48:44Z. Fail-to-pass tests: 4. Passed 0 of 3 models. <a href="https://github.com/openai/openai-agents-python/pull/6686">Pull request</a></p><details><summary>Issue text</summary><p class="issue">### Summary
+
+A Blaxel sandbox could attach a writable Drive even when the caller set `drive_read_only=True`. Both initial attachment and snapshot restore now pass the requested mode to the provider.
+
+If the client cannot request read-only access, reports a writable mount for that request, or returns an explicit failure, the SDK raises `MountConfigError`. It never retries the request with write access. The default writable path keeps the original three-argument call.
+
+### Test plan
+
+All 296 focused tests passed. They cover activation, restore, writable defaults, unsupported clients, and failures reported through typed and dictionary responses. I exercised Blaxel 0.2.50 and 0.4.22 with a synthetic transport. I did not use a live Blaxel account.
+
+The full local verification suite passed 14,003 tests and skipped 66.
+
+### Issue number
+
+No public issue.
+
+### Checks</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0065</li><li class="chip failed">glm-5.3-flash: no_patch, 18 steps, $0.0053</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="PrefectHQ/prefect" data-passed-count="0" aria-labelledby="task-heading-22"><h3 id="task-heading-22">prefect__pr-24328</h3><p>Repository: PrefectHQ/prefect. Merged at: 2026-12-11T16:03:11Z. Fail-to-pass tests: 3. Passed 0 of 3 models. <a href="https://github.com/PrefectHQ/prefect/pull/24328">Pull request</a></p><details><summary>Issue text</summary><p class="issue">closes https://github.com/PrefectHQ/prefect/issues/9317
+
+This PR deprecates `return_state` on `Task.submit` and keeps it supported for direct task calls and `Task.map`. It also updates the submit docstring and generated API reference examples so they no longer recommend the blocking submit form.
+
+The deprecation points users to submit without `return_state`, then call `wait()` and inspect the future&#x27;s `state`. Focused tests cover sync and async submit calls, mapped task state behavior, and cache-key handling.
+
+### Checklist
+
+  - If no issue exists and your change is not a small fix, please [create an issue](https://github.com/PrefectHQ/prefect/issues/new/choose) first.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0053</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 18 steps, $0.0052</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="PrefectHQ/prefect" data-passed-count="0" aria-labelledby="task-heading-23"><h3 id="task-heading-23">prefect__pr-24362</h3><p>Repository: PrefectHQ/prefect. Merged at: 2026-12-11T20:14:32Z. Fail-to-pass tests: 2. Passed 0 of 3 models. <a href="https://github.com/PrefectHQ/prefect/pull/24362">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This PR makes a few small robustness and maintenance changes:
+
+- `src/prefect/locking/filesystem.py`: lock file reads, writes and expiry cleanup now stay within the configured lock directory, and keys that resolve outside it raise a `ValueError`. Nested keys inside the directory still work. Tests are in `tests/test_locking.py`.
+- `.github/workflows/k8s-integration-tests.yaml`: Krew is pinned to `v0.5.0` and its checksum is verified before install, instead of installing `latest`.
+- `docs/v3/get-started/github-quickstart.mdx`: the example now references Secret blocks only, instead of passing values on the command line.
+
+&lt;details&gt;
+&lt;summary&gt;Validation&lt;/summary&gt;
+
+- `uv run pytest tests/test_locking.py`: 48 passed
+- ruff check/format and pre-commit on the changed files: passed
+- Ran the Krew install step locally: checksum OK, `GitTag v0.5.0`. The Kind integration tests were not run.
+- The docs change was not rendered locally.
+&lt;/details&gt;
+
+### Checklist
+
+---
+
+&lt;p&gt;&lt;picture&gt;&lt;source srcset=&quot;https://app.devin.ai/api/presigned_proxy?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjpudWxsLCJidWNrZXRfbmFtZSI6ImRldmluYXR0YWNobWVudHMiLCJidWNrZXRfa2V5IjoiYXR0YWNobWVudHNfcHJpdmF0ZS9vcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMvNmUwNGFiZmItZTdhZi00YjJhLTk0ZDYtNGNkYTMwNTJlZjI4IiwiaWF0IjoxNzk3MDE4NTM2LCJvcmdfaWQiOiJvcmctMTdlOTg3ODUwNWI5NDA3Mzk4MmU1ODQ2MmEyN2I0OWMiLCJmaWxlbmFtZSI6ImJvdC1iYW5uZXIucG5nIn0.TqzSR1TYW99pnuXQuOeae_G4glLNkoUmfyQ64lMBabQ&quot;&gt;&lt;img height=&quot;63&quot; alt=&quot;&quot; align=&quot;left&quot;&gt;&lt;/picture&gt;&lt;strong&gt;&lt;a href=&quot;https://app.devin.ai/bots/0e112dfae3d2429bab7a6139fce941be&quot;&gt;Security Bot&lt;/a&gt; opened this PR for Alex&lt;/strong&gt;&lt;br&gt;
+Implemented in session &lt;a href=&quot;https://app.devin.ai/sessions/864ffad090494f0cb6efb7e24cac0bd4&quot;&gt;Fix core Python and tooling SAST findings&lt;/a&gt;&lt;br&gt;
+&lt;a href=&quot;https://app.devin.ai/review/PrefectHQ/prefect/pull/24362&quot;&gt;Review&amp;nbsp;with&amp;nbsp;Devin&lt;/a&gt; · &lt;a href=&quot;https://app.devin.ai/desktop/session/864ffad090494f0cb6efb7e24cac0bd4?variant=devin&quot;&gt;Open&amp;nbsp;in&amp;nbsp;Devin&amp;nbsp;Desktop&lt;/a&gt;&lt;/p&gt;
+&lt;br clear=&quot;left&quot;&gt;</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: wrong_behaviour, 18 steps, $0.0182</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 18 steps, $0.0073</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="PrefectHQ/prefect" data-passed-count="3" aria-labelledby="task-heading-24"><h3 id="task-heading-24">prefect__pr-24370</h3><p>Repository: PrefectHQ/prefect. Merged at: 2026-12-11T20:40:35Z. Fail-to-pass tests: 3. Passed 3 of 3 models. <a href="https://github.com/PrefectHQ/prefect/pull/24370">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This PR adds `&quot;504 Gateway Timeout&quot;` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py` so Docker image builds retry on transient gateway timeout errors from container registries.
+
+&lt;details&gt;
+&lt;summary&gt;Details&lt;/summary&gt;
+
+### Root Cause
+`integration-tests/test_docker_deploy.py::test_docker_deploy` failed on `main` in [workflow run 48867110107](https://github.com/PrefectHQ/prefect/actions/runs/48867110107) with:
+
+```
+prefect.utilities.dockerutils.BuildError: unknown: failed to resolve reference &quot;docker.io/prefecthq/prefect:3-latest&quot;: failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 504 Gateway Timeout
+```
+
+`build_image` and `buildx_build_image` retry transient registry errors matched by `_is_transient_build_error`, which checks `_TRANSIENT_ERROR_PATTERNS`. That tuple included HTTP 500, 502, and 503 errors, but it did not include `&quot;504 Gateway Timeout&quot;`. Because of this omission, the build failed immediately on the first attempt without retrying.
+
+### Changes
+- Add `&quot;504 Gateway Timeout&quot;` to `_TRANSIENT_ERROR_PATTERNS` in `src/prefect/utilities/dockerutils.py`.
+- Add unit tests in `tests/utilities/test_dockerutils.py` for `_is_transient_build_error` and `build_image` retry behavior on `504 Gateway Timeout` and non-transient errors.
+
+&lt;/details&gt;
+
+### Checklist
+
+Link to Devin session: https://app.devin.ai/sessions/beacc2af4f504513af33bc61c1976c8a
+Open in Devin Desktop: https://app.devin.ai/desktop/session/beacc2af4f504513af33bc61c1976c8a?variant=devin</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 17 steps, $0.0038</li><li class="chip passed">glm-5.3-flash: passed, 9 steps, $0.0017</li><li class="chip passed">muse-ember-1.1-free: passed, 9 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="0" aria-labelledby="task-heading-25"><h3 id="task-heading-25">rich__pr-3535</h3><p>Repository: Textualize/rich. Merged at: 2024-10-22T15:34:56Z. Fail-to-pass tests: 1. Passed 0 of 3 models. <a href="https://github.com/Textualize/rich/pull/3535">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Fixes an issue with the regex used to select the fast path for strings with single-width characters.
+
+This may have had a detrimental effect on performance for some operations.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0139</li><li class="chip failed">glm-5.3-flash: wrong_behaviour, 11 steps, $0.0038</li><li class="chip failed">muse-ember-1.1-free: wrong_behaviour, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="1" aria-labelledby="task-heading-26"><h3 id="task-heading-26">rich__pr-3718</h3><p>Repository: Textualize/rich. Merged at: 2025-06-24T12:18:52Z. Fail-to-pass tests: 2. Passed 1 of 3 models. <a href="https://github.com/Textualize/rich/pull/3718">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Fix `Panel` title missing the panel background style.
+
+This really just reverts the change in 7a38204. There&#x27;s a history of issues related to the panel title styles, so I was careful to run all the examples in those issues to ensure there wasn&#x27;t any regression.
+
+Fixes #3569
+
+## Type of changes
+
+## Checklist</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0090</li><li class="chip passed">glm-5.3-flash: passed, 13 steps, $0.0033</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="2" aria-labelledby="task-heading-27"><h3 id="task-heading-27">rich__pr-3777</h3><p>Repository: Textualize/rich. Merged at: 2025-06-23T16:02:53Z. Fail-to-pass tests: 1. Passed 2 of 3 models. <a href="https://github.com/Textualize/rich/pull/3777">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Adds a `TTY_INTERACTIVE` to disable things like progress bar / status spinners in CI
+
+This adds to the new `TTY_COMPATIBLE` which enables styles even when the file is not technically a tty, as is the case in Github Actions. `TTY_INTERACTIVE=0` will remove superfluous animations and progress bars in the CI output.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0096</li><li class="chip passed">glm-5.3-flash: passed, 18 steps, $0.0072</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="3" aria-labelledby="task-heading-28"><h3 id="task-heading-28">rich__pr-3882</h3><p>Repository: Textualize/rich. Merged at: 2026-01-23T11:48:30Z. Fail-to-pass tests: 1. Passed 3 of 3 models. <a href="https://github.com/Textualize/rich/pull/3882">Pull request</a></p><details><summary>Issue text</summary><p class="issue">## Type of changes
+
+## Checklist
+
+## Description
+
+PromptBase.on_validate_error() should explicitly ask for markup in case the console passed to it has markup disabled globally.
+
+Fixes #3881.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 9 steps, $0.0017</li><li class="chip passed">glm-5.3-flash: passed, 5 steps, $0.0007</li><li class="chip passed">muse-ember-1.1-free: passed, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="3" aria-labelledby="task-heading-29"><h3 id="task-heading-29">rich__pr-3894</h3><p>Repository: Textualize/rich. Merged at: 2026-01-23T11:47:26Z. Fail-to-pass tests: 1. Passed 3 of 3 models. <a href="https://github.com/Textualize/rich/pull/3894">Pull request</a></p><details><summary>Issue text</summary><p class="issue">## Type of changes
+
+## Checklist
+
+## Description
+
+I discovered, that an object with an unusual `__qualname__` attribute (not a `str`, e.g. a descriptor) causes `inspect` to fail.
+This can happen if an object is created this way intentionally, but I discovered it, when decorating a class with `@functools.lru_cache` which forwards the underlying attributes using a descriptor when it can&#x27;t add the to it&#x27;s `__dict__` because the class uses `__slots__`:
+
 ```python
-def get_pager_file(color: bool | None = None) -&gt; t.Generator[t.TextIO, None, None]:
-    ...
-    with _pager_contextmanager(color=color) as (stream, encoding, color):
-    # Split streams by capabilities rather than the abstract TextIO /
-    # BinaryIO annotations: buffered text streams can be unwrapped to bytes,
-    # while other streams are yielded as-is.
-    wrapper: MaybeStripAnsi | None = None
-        if _has_binary_buffer(stream):
-            # Text stream backed by a binary buffer.
-            wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)
-            stream = wrapper
-        try:
-            # Narrow the BinaryIO | TextIO union that _pager_contextmanager
-            # yields; the caller writes text to the pager.
-            yield t.cast(t.TextIO, stream)
-        ...
-```
-In the above `yield t.cast(t.TextIO, stream)` stream object will be `BinaryIO`, contradicting the `TextIO` annotation of the return value, all because it was created with the mode `&quot;wb&quot;` earlier.
+from functools import lru_cache
+from rich import inspect
 
-Then if a caller tries: `stream.write(&quot;some text&quot;)` it will raise an exception:
-`TypeError: a bytes-like object is required, not &#x27;str&#x27;`
+@lru_cache
+class Klaas:
+    __slots__ = (&quot;__qualname__&quot;,)
 
-FIX:
-In `_tempfilepager`, create the temp file with `mode=&#x27;w&#x27;`
-```python
-f = tempfile.NamedTemporaryFile(mode=&quot;w&quot;, delete=False)
+if __name__ == &quot;__main__&quot;:
+    from rich.traceback import install
+
+    install()
+
+    inspect(Klaas.__qualname__)
+    inspect(Klaas, all=True)
 ```
 
-Closes #3740</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0082</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.1023</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0825</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0412</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-10"><h3 id="task-heading-10">click__pr-3764</h3><p>Repository: pallets/click. Merged at: 2026-08-16T23:40:03Z. Fail-to-pass tests: 1. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3764">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This is a follow up on #3739, which fix an issue on Windows where an exception gets replaced by a `PermissionError: [WinError 32]` error instead of being raised within a pager.
+I fixed it by checking the type of `__qualname__` falling back to `__name__` and if that isn&#x27;t a `str` using the already provided fallback.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0086</li><li class="chip passed">glm-5.3-flash: passed, 8 steps, $0.0021</li><li class="chip passed">muse-ember-1.1-free: passed, 18 steps, $0.0000</li></ul></section><section class="task" data-repo="Textualize/rich" data-passed-count="2" aria-labelledby="task-heading-30"><h3 id="task-heading-30">rich__pr-3905</h3><p>Repository: Textualize/rich. Merged at: 2026-01-23T10:36:23Z. Fail-to-pass tests: 1. Passed 2 of 3 models. <a href="https://github.com/Textualize/rich/pull/3905">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Don&#x27;t output extraneous blank line when progress display is disabled
 
-Also of note, this restore a fix that was pushed in 8.0.2 by #1905 / #1956 / #2036 which was not reintegrated by the #1572 new feature for 8.4.0.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0112</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1394</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0911</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0316</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-11"><h3 id="task-heading-11">click__pr-3769</h3><p>Repository: pallets/click. Merged at: 2026-08-15T17:56:58Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3769">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This fix has been shipped in Click Extra for a couple of weeks and has been tested on a couple of production ready CLIs.
+## Type of changes
 
-Closes #3571.
+## AI?
 
-This PR unfortunately close the honeypot of lazy LLMs contributions. 😁</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0080</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0904</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0318</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0170</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-12"><h3 id="task-heading-12">click__pr-3777</h3><p>Repository: pallets/click. Merged at: 2026-08-19T15:20:27Z. Fail-to-pass tests: 4. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3777">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Another PR following up on pager refactors that:
-- Forwards all user&#x27;s parameters set in `PAGER`
-- Improve detection of raw mode by extending flag and option parsing
-- Fix detection of `less.exe` on Windows (even if not currently exercised, this make the method future-proof)
+AI generated PRs may be accepted, but only if @willmcgugan has responded on an issue or discussion.
 
-But more importantly: adds dozen of testing with weird edge-cases around pager&#x27;s internal methods.
+## Checklist
 
-Follows up on:
-- https://github.com/pallets/click/pull/3767
-- https://github.com/pallets/click/pull/3776</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0100</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1074</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0252</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0380</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-13"><h3 id="task-heading-13">click__pr-3805</h3><p>Repository: pallets/click. Merged at: 2026-08-29T15:12:36Z. Fail-to-pass tests: 2. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3805">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Just a small issue I encountered on Python 3.10, where `Enum` has no `__deepcopy__`. Now that every parameter have a sentinel, `copy.deepcopy()` of any `Option`, `Argument` or `Command` fails on Python 3.10. And `pickle` fails on every Python version. This PR fix this issue.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0119</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.2175</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0346</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0195</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-14"><h3 id="task-heading-14">click__pr-3860</h3><p>Repository: pallets/click. Merged at: 2026-09-21T18:31:00Z. Fail-to-pass tests: 5. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3860">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This is inconsistent with the way options are displayed, as every options are displayed including those without help.
+## Description
 
-The reason to display all arguments in the `Positional arguments` section is to not introduce subtle confusion, as an argument without help would only be noticeable in the usage line.
+When creating a `Progress` with `disabled=True`, it still outputs a blank line on non interactive consoles. This PR adds an `if not self.disable` to the `stop` function, symmetrically to the `start` function.
 
-Cloup already renders the section this way (see https://github.com/janluke/cloup/issues/210) and is the source discussion with @janluke for that bug fix.
+**Important:** Link to an issue or discussion regarding these changes.
 
-In this implementation, I refrained to always display the `Positional arguments` section. So I made the decision to not print the `Positional arguments` section in full if and only if at least one of its argument has an `help`. This decision is open to discussion.
-
-This is a follow up on https://github.com/pallets/click/pull/3473</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0085</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1094</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0229</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0277</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-15"><h3 id="task-heading-15">click__pr-3878</h3><p>Repository: pallets/click. Merged at: 2026-11-06T05:58:36Z. Fail-to-pass tests: 2. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3878">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This PR change `CliRunner` to translate the control bytes and render them differently on output:
-
-| `&lt;stdin&gt;` byte | Echoed to `&lt;stdout&gt;` as | Pressed keys             |
-|----------------|-------------------------|--------------------------|
-| `\x04`         | `^D\n`                  | `Ctrl+D` on Unix    |
-| `\x1a`         | `^Z\n`                  | `Ctrl+Z` on Windows |
-
-It also no longer passes these bytes to the command.
-
-As this introduce behavioral changes, it targets 8.6.0.
-
-This will remove an hard-coded patch in `pallets-sphinx-themes` and a follow-up PR is maintained at https://github.com/pallets/pallets-sphinx-themes/pull/133 so you can see the benefits of this change.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0084</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1049</li><li class="chip failed">minimax-m3: no_patch, 17 steps, $0.1092</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0255</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="3" aria-labelledby="task-heading-16"><h3 id="task-heading-16">click__pr-3884</h3><p>Repository: pallets/click. Merged at: 2026-10-06T20:59:00Z. Fail-to-pass tests: 2. Passed 3 of 4 models. <a href="https://github.com/pallets/click/pull/3884">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Options can take an envvar as a single name or as a sequence of names, and show_envvar=True controls whether the help screen and missing-option errors name those variables. Current rendering is wrong for sequence and empty values. In a missing-option error, envvar=[&quot;WEATHER_UNITS&quot;, &quot;UNITS&quot;] prints the repr of the whole sequence inside the hint. envvar=[] prints an empty-looking hint and envvar=&quot;&quot; prints (env var: &#x27;&#x27;). On the help screen, envvar=[] or &quot;&quot; shows [env var: ] with nothing after the colon. Expected: the error hint names each variable quoted and comma separated, such as (env var: &#x27;WEATHER_UNITS&#x27;, &#x27;UNITS&#x27;). An empty envvar ([] or &quot;&quot;) behaves like no envvar in both help and errors, while an auto envvar prefix still applies in help when no usable envvar is set. A non-empty single name stays unchanged.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0055</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.0879</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0282</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0268</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="1" aria-labelledby="task-heading-17"><h3 id="task-heading-17">click__pr-3901</h3><p>Repository: pallets/click. Merged at: 2026-11-04T18:53:30Z. Fail-to-pass tests: 1. Passed 1 of 4 models. <a href="https://github.com/pallets/click/pull/3901">Pull request</a></p><details><summary>Issue text</summary><p class="issue">This PR is a small consistency fix, that is aligning the way the `(DEPRECATED)` label is translated in options, arguments and commands.
-
-In the latter, the deprecation text was translated in addition to the label, which is not the behavior of options and arguments.
-
-Related to: https://github.com/janluke/cloup/pull/244</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0090</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0870</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0290</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0233</li></ul></section><section class="task" data-repo="pallets/click" data-passed-count="0" aria-labelledby="task-heading-18"><h3 id="task-heading-18">click__pr-3902</h3><p>Repository: pallets/click. Merged at: 2026-11-12T16:28:55Z. Fail-to-pass tests: 7. Passed 0 of 4 models. <a href="https://github.com/pallets/click/pull/3902">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Also fixes `write_usage` breaking a line inside an argument. Closes #3362.
-
-Also reverts part of https://github.com/pallets/click/pull/3420 now that long words truncation is simplified.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0085</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1124</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0387</li><li class="chip failed">qwen3.7-plus: no_patch, 13 steps, $0.0298</li></ul></section><section class="task" data-repo="pallets/flask" data-passed-count="0" aria-labelledby="task-heading-19"><h3 id="task-heading-19">flask__pr-6096</h3><p>Repository: pallets/flask. Merged at: 2026-08-11T19:48:41Z. Fail-to-pass tests: 2. Passed 0 of 4 models. <a href="https://github.com/pallets/flask/pull/6096">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Fix two usages of `.partition(&quot;:&quot;)` on potential IPv6 addresses.
-Replace them with alternatives.
-
-Fixes https://github.com/pallets/flask/issues/6093</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0092</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0653</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0206</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0315</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="3" aria-labelledby="task-heading-20"><h3 id="task-heading-20">werkzeug__pr-3235</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-12T03:05:51Z. Fail-to-pass tests: 1. Passed 3 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3235">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Only handle base 10 and 16, and check for the specific digit characters for each. This disallows `0x` prefix for base 16. Only strip space and tab, not other unexpected Unicode space characters. Change chunked encoding to remove trailing newline when reading chunk number.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0057</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.1218</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0399</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0364</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="3" aria-labelledby="task-heading-21"><h3 id="task-heading-21">werkzeug__pr-3236</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-13T04:09:37Z. Fail-to-pass tests: 1. Passed 3 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3236">Pull request</a></p><details><summary>Issue text</summary><p class="issue">`host_is_trusted` validates that `1 &lt;= port &lt;= 65535`. 0 is a valid port, but not in the context of a host.
-
-It also disallows leading zeros, for example `08443`. I couldn&#x27;t find a definitive spec for whether this was allowed or not. Firefox will navigate to https://example.com:08443, but rewrites it as `8443` when clicking the link or entering it in the address bar, and the dev tools shows the request without leading zeros. HTTPWG says nothing about leading zeros. WhatWG URL standard https://url.spec.whatwg.org/#port-state specifies that it is a 16-bit unsigned integer &quot;0 to 65535 inclusive&quot;. So I&#x27;ve taken that to mean that leading zeros are not allowed in the port, but that clients might normalize them. That ensures there&#x27;s not multiple representations of the same value, not sure if that would matter or not.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 18 steps, $0.0073</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.0846</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0578</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0487</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="2" aria-labelledby="task-heading-22"><h3 id="task-heading-22">werkzeug__pr-3238</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-13T17:08:31Z. Fail-to-pass tests: 1. Passed 2 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3238">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Python defaults to 4300 digits for int/str conversion, and it can be changed at runtime. This is unlikely in the first place, since many clients and servers reject very long URLs already. In this case, `int(value)` raises a `ValueError`, which results in a 500 error. Only a `ValidationError` results in a 404.
-
-I considered having the matcher catch `ValueError` instead of only `ValidationError`. After all, `ValidationError` is a subclass of `ValueError`, so perhaps that was intended. In the end, I kept the documented behavior of only handling `ValidationError`, since it seems better to encourage devs to understand the custom converters they&#x27;re writing and exactly how they can fail.
-
-fixes part of #3237</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0125</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.1337</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0396</li><li class="chip passed">qwen3.7-plus: passed, 18 steps, $0.0199</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="0" aria-labelledby="task-heading-23"><h3 id="task-heading-23">werkzeug__pr-3243</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-19T19:49:42Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3243">Pull request</a></p><details><summary>Issue text</summary><p class="issue">- Remove the private `NumberConverter` base class. This was making it more complicated than it needed to be to handle the different behaviors.
-- Non-ASCII digits are not accepted.
-- Value is validated when building.
-- `int` `fixed_digits` does not count the negative sign as one of the digits.
-- `float`
-  - Overflow values (too large to fit in float) are not allowed. Otherwise they would become `inf`.
-  - `inf` and `nan` are not allowed when building.
-  - Improve string conversion. #3147 used `.06f` to avoid scientific notation, but this cuts off a huge range of legitimate fraction values. Instead, rely on Python&#x27;s `str(value)` to pick its &quot;simplest&quot; representation, then expand the value if it produced scientific notation.
-- A lot of tests.
-- Document that these converters do not produce 1-to-1 unique mapping between URLs and values.
-
-fixes #3242</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0121</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1316</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0330</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0267</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="0" aria-labelledby="task-heading-24"><h3 id="task-heading-24">werkzeug__pr-3249</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-20T16:44:19Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3249">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Been going over the regex parsers again. `findall`/`finditer` seem to be a little slower than a while loop and incrementing position, especially if they need to account for proper delimiters and skip invalid sections. Only space and tab are considered space in the spec. Make key a little stricter, disallow `&quot;`. Make token a little stricter, disallow space, tab, `&quot;`, and `;`. Avoid string slicing where possible.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0103</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1012</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0277</li><li class="chip failed">qwen3.7-plus: broke_other_tests, 18 steps, $0.0597</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="2" aria-labelledby="task-heading-25"><h3 id="task-heading-25">werkzeug__pr-3254</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-21T21:15:46Z. Fail-to-pass tests: 1. Passed 2 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3254">Pull request</a></p><details><summary>Issue text</summary><p class="issue">Converter matches were being sorted alphabetically instead of numerically. If there were 10 converters, `__werkzeug_10` would sort before `__werkzeug_2`, causing values to be assigned to incorrect keys.</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 9 steps, $0.0015</li><li class="chip failed">glm-5.3: wrong_behaviour, 18 steps, $0.0636</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0330</li><li class="chip passed">qwen3.7-plus: passed, 12 steps, $0.0131</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="4" aria-labelledby="task-heading-26"><h3 id="task-heading-26">werkzeug__pr-3255</h3><p>Repository: pallets/werkzeug. Merged at: 2026-08-21T22:15:39Z. Fail-to-pass tests: 1. Passed 4 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3255">Pull request</a></p><details><summary>Issue text</summary><p class="issue">When parsing `Range: bytes=-0`, `-0` gets recognized as a suffix length, but then Python parses `-0` to `0`. `-0` is an invalid suffix length, so return `None`</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 14 steps, $0.0029</li><li class="chip passed">glm-5.3: passed, 18 steps, $0.0545</li><li class="chip passed">minimax-m3: passed, 18 steps, $0.0371</li><li class="chip passed">qwen3.7-plus: passed, 13 steps, $0.0133</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="0" aria-labelledby="task-heading-27"><h3 id="task-heading-27">werkzeug__pr-3273</h3><p>Repository: pallets/werkzeug. Merged at: 2026-09-13T16:07:15Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3273">Pull request</a></p><details><summary>Issue text</summary><p class="issue">closes #3271
-
-`UserAgent` subclasses `str`, `string` is now a property that returns `str(self)`. It implements `__getattribute__`, allowing any attribute that `str` has, while showing a warning for any extra attribute that will go away (`to_header`, `browser`, etc).</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0213</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1478</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.1411</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0450</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="0" aria-labelledby="task-heading-28"><h3 id="task-heading-28">werkzeug__pr-3276</h3><p>Repository: pallets/werkzeug. Merged at: 2026-09-14T17:00:19Z. Fail-to-pass tests: 1. Passed 0 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3276">Pull request</a></p><details><summary>Issue text</summary><p class="issue">closed #3275
-
-A side note, `environ_property` was essentially just overhead. We weren&#x27;t using `dump_func`, it was never writable (and should never be), and it required an extra function call to get the environ first. It saved no lines compared to using `@property` on a function with a docstring.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0107</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.1404</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0283</li><li class="chip failed">qwen3.7-plus: no_patch, 18 steps, $0.0257</li></ul></section><section class="task" data-repo="pallets/werkzeug" data-passed-count="0" aria-labelledby="task-heading-29"><h3 id="task-heading-29">werkzeug__pr-3327</h3><p>Repository: pallets/werkzeug. Merged at: 2026-10-14T03:54:58Z. Fail-to-pass tests: 3. Passed 0 of 4 models. <a href="https://github.com/pallets/werkzeug/pull/3327">Pull request</a></p><details><summary>Issue text</summary><p class="issue">closes #3318
-
-`Response.location` and `content_location` properties use `iri_to_uri`. Deprecate doing so in `get_wsgi_headers`.</p></details><ul class="chips"><li class="chip failed">deepseek-v4.1-flash: no_patch, 18 steps, $0.0077</li><li class="chip failed">glm-5.3: no_patch, 18 steps, $0.0934</li><li class="chip failed">minimax-m3: no_patch, 18 steps, $0.0320</li><li class="chip failed">qwen3.7-plus: wrong_behaviour, 18 steps, $0.0258</li></ul></section></section>
-<section id="methods" aria-labelledby="methods-heading"><h2 id="methods-heading">Methods and limitations</h2><ul><li>The recorded grid used seed 0 only, at most 18 steps per run, concurrency 3, and a $20.0000 list cost budget cap.</li><li>Models ran through OpenCode Go via LiteLLM. List cost, billed cost, and allowance stay in separate columns. On Go the billed total was $0.0000 within allowance limits.</li><li>Seed is recorded but call_model takes no seed parameter, so repeats are not independent samples.</li><li>The 18 step cap binds. Most runs ended at max_steps with no patch. This page states that overlap without a causal claim.</li><li>All tasks merged in 2026, from 2026-05-21 to 2026-11-12. Known cutoffs cover deepseek-v4.1-flash and minimax-m3 only. The contamination split is partial.</li><li>Task mix is uneven, with 19 Click tasks, 10 Werkzeug tasks, and 1 Flask task. Mining favoured small pull requests that validated cleanly.</li><li>Docker image builds need network access. Graded containers run with no network.</li><li>The results database and run logs are gitignored. A rerun is the source of truth for numbers on this page.</li><li>This site is plain generated HTML with inline CSS and JavaScript. It uses no framework and loads no external assets.</li></ul></section>
+https://github.com/Textualize/rich/issues/110</p></details><ul class="chips"><li class="chip passed">deepseek-v4.1-flash: passed, 5 steps, $0.0008</li><li class="chip passed">glm-5.3-flash: passed, 5 steps, $0.0009</li><li class="chip failed">muse-ember-1.1-free: no_patch, 18 steps, $0.0000</li></ul></section></section>
+<section id="appendix" class="appendix" aria-labelledby="appendix-heading"><h2 id="appendix-heading">V1 appendix: previous grid</h2><p>32 of 120 runs passed (26.7%, 95% Wilson CI 19.6% to 35.2%) at $5.8978 list cost.</p><p>This table records the previous grid. It is kept for reference and is not part of the v2 headline.</p><div class="table-wrap"><table><caption>Previous grid results by model</caption><thead><tr><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Pass rate</th><th scope="col">95% Wilson CI</th><th scope="col">List cost</th></tr></thead><tbody><tr><td>qwen3.7-plus</td><td>12/30</td><td>40.0%</td><td>24.6% to 57.7%</td><td>$0.8842</td></tr><tr><td>deepseek-v4.1-flash</td><td>10/30</td><td>33.3%</td><td>19.2% to 51.2%</td><td>$0.2778</td></tr><tr><td>glm-5.3</td><td>8/30</td><td>26.7%</td><td>14.2% to 44.4%</td><td>$3.3447</td></tr><tr><td>minimax-m3</td><td>2/30</td><td>6.7%</td><td>1.8% to 21.3%</td><td>$1.3912</td></tr></tbody></table></div></section>
+<section id="methods" aria-labelledby="methods-heading"><h2 id="methods-heading">Methods and limitations</h2><ul><li>The v2 grid used seed 0 only, at most 18 steps per run, concurrency 3, and a $20.0000 list cost budget cap.</li><li>Models ran through OpenCode Go via LiteLLM. List cost, billed cost, and allowance stay in separate columns. On Go the billed total was $0.0000 within allowance limits.</li><li>Seed is recorded but call_model takes no seed parameter, so repeats are not independent samples.</li><li>The 18 step cap binds. In v2, 57 runs ended with reason no_patch and all 57 stopped at max_steps, which accounts for 74 of 93 completed runs. This page states that overlap without a causal claim.</li><li>Muse Ember 1.1 Free has a list cost of $0.0000 because the model is free, so cost per solved for that model is not a cash comparison with the paid models.</li><li>Task mix is uneven. OpenAI Agents contributes 10 tasks, FastAPI 6, Rich 6, Celery 6, and Prefect 3. Mining favoured small pull requests that validated cleanly.</li><li>Known cutoffs cover deepseek-v4.1-flash only among the v2 models. The contamination split is partial.</li><li>Docker image builds need network access. Graded containers run with no network.</li><li>The results databases and run logs are gitignored. A rerun is the source of truth for numbers on this page.</li><li>This site is plain generated HTML with inline CSS and JavaScript. It uses no framework and loads no external assets.</li></ul></section>
 </main>
-<footer><div class="inner"><p>Generated at 2026-12-12T10:30:19.741391+00:00.</p><p>Regenerate with uv run python -m analysis.analyze and uv run python -m analysis.build_site. See README.md for the full reproduce steps.</p></div></footer>
+<footer><div class="inner"><p>Generated at 2026-12-12T16:44:21.247763+00:00.</p><p>Regenerate with uv run python -m analysis.analyze and uv run python -m analysis.build_site. See README.md for the full reproduce steps.</p></div></footer>
 <script>(function () {
   var search = document.getElementById("task-search");
   var repo = document.getElementById("task-repo-filter");
   var result = document.getElementById("task-result-filter");
   var count = document.getElementById("task-count");
+  var empty = document.getElementById("task-empty");
   var sections = Array.prototype.slice.call(
     document.querySelectorAll("section.task")
   );
@@ -255,6 +626,9 @@ A side note, `environ_property` was essentially just overhead. We weren&#x27;t u
       }
     });
     count.textContent = visible + " of " + sections.length + " tasks shown";
+    if (empty) {
+      empty.hidden = visible !== 0;
+    }
   }
   [search, repo, result].forEach(function (el) {
     el.addEventListener("input", apply);
