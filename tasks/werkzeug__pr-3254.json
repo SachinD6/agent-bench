@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3254",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3254",
+  "base_commit": "05ff3fe46845c8650e74c71b34f3f881392c478b",
+  "fix_commit": "12abecb2de7ddf4767570c67dc3a5a1fc5b9c81d",
+  "merged_at": "2026-08-21T21:15:46Z",
+  "issue_text": "Converter matches were being sorted alphabetically instead of numerically. If there were 10 converters, `__werkzeug_10` would sort before `__werkzeug_2`, causing values to be assigned to incorrect keys.",
+  "test_files": [
+    "tests/test_routing.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_routing.py::test_part_converter_order"
+  ],
+  "pass_to_pass": [
+    "tests/test_routing.py::test_anyconverter",
+    "tests/test_routing.py::test_any_converter_build_validates_value",
+    "tests/test_routing.py::test_nested_regex_groups",
+    "tests/test_routing.py::test_part_isolating_default",
+    "tests/test_routing.py::test_converter_with_tuples",
+    "tests/test_routing.py::test_build_values_dict"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3254: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

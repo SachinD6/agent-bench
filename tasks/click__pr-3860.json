@@ -1,0 +1,30 @@
+{
+  "id": "click__pr-3860",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3860",
+  "base_commit": "70689853e39c30e36eb0d83d586cc914a74db9d3",
+  "fix_commit": "bb695aaecdef95832d167fc1d508921745aa824e",
+  "merged_at": "2026-09-21T18:31:00Z",
+  "issue_text": "This is inconsistent with the way options are displayed, as every options are displayed including those without help.\n\nThe reason to display all arguments in the `Positional arguments` section is to not introduce subtle confusion, as an argument without help would only be noticeable in the usage line.\n\nCloup already renders the section this way (see https://github.com/janluke/cloup/issues/210) and is the source discussion with @janluke for that bug fix.\n\nIn this implementation, I refrained to always display the `Positional arguments` section. So I made the decision to not print the `Positional arguments` section in full if and only if at least one of its argument has an `help`. This decision is open to discussion.\n\nThis is a follow up on https://github.com/pallets/click/pull/3473",
+  "test_files": [
+    "tests/test_arguments.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_arguments.py::test_argument_help_lists_undocumented_arguments",
+    "tests/test_arguments.py::test_argument_help_undocumented_arguments_only_no_section",
+    "tests/test_arguments.py::test_argument_help_deprecated_without_help_lists_all",
+    "tests/test_arguments.py::test_argument_help_empty_string_lists_all",
+    "tests/test_arguments.py::test_argument_get_help_record_never_none"
+  ],
+  "pass_to_pass": [
+    "tests/test_arguments.py::test_argument_help_optional_metavar",
+    "tests/test_arguments.py::test_argument_help_options_only_no_arguments_section",
+    "tests/test_arguments.py::test_deprecated_usage",
+    "tests/test_arguments.py::test_argument_help",
+    "tests/test_arguments.py::test_implicit_non_required",
+    "tests/test_arguments.py::test_argument_metavar_marks_optional"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3860: 1 source file(s), 5 fail-to-pass test(s).",
+  "validated": true
+}

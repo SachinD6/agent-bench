@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3534",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3534",
+  "base_commit": "65feb6127e33ce6339e0c0ae230a90ea6b3772bc",
+  "fix_commit": "cd9bdd96a9dcc8e4ecabd45b5c244dbc70034484",
+  "merged_at": "2026-05-30T20:23:11Z",
+  "issue_text": "This is a simple fix that let the pager incrementally output the chunks of text produced by a generator instead of waiting for it to flush automatically.\n\nSo in substance, instead of doing *write write write write flush*, we do *write flush write flush write flush...*.\n\nCloses #3242 and #2542.\n\nContext: stumble upon that quick fix while working on https://github.com/pallets/click/pull/3533.",
+  "test_files": [
+    "tests/test_termui.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_termui.py::test_echo_via_pager_streams_each_write"
+  ],
+  "pass_to_pass": [
+    "tests/test_termui.py::test_echo_via_pager_real_pager_handles_ansi",
+    "tests/test_termui.py::test_get_pager_file_with_real_pager_binary_stream",
+    "tests/test_termui.py::test_get_pager_file_pager_missing_binary_falls_back",
+    "tests/test_termui.py::test_get_pager_file_pager_unset_falls_back_when_no_default",
+    "tests/test_termui.py::test_get_pager_file_nullpager_wraps_textio_stream",
+    "tests/test_termui.py::test_get_pager_file_nullpager_keeps_stringio_stream"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3534: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

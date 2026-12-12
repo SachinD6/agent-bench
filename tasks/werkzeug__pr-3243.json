@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3243",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3243",
+  "base_commit": "ef518e429b67a91a307de37a1845c93110180371",
+  "fix_commit": "53633feffb843932cd7b9f77eb6e42dbc6cb1a58",
+  "merged_at": "2026-08-19T19:49:42Z",
+  "issue_text": "- Remove the private `NumberConverter` base class. This was making it more complicated than it needed to be to handle the different behaviors.\n- Non-ASCII digits are not accepted.\n- Value is validated when building.\n- `int` `fixed_digits` does not count the negative sign as one of the digits.\n- `float`\n  - Overflow values (too large to fit in float) are not allowed. Otherwise they would become `inf`.\n  - `inf` and `nan` are not allowed when building.\n  - Improve string conversion. #3147 used `.06f` to avoid scientific notation, but this cuts off a huge range of legitimate fraction values. Instead, rely on Python's `str(value)` to pick its \"simplest\" representation, then expand the value if it produced scientific notation.\n- A lot of tests.\n- Document that these converters do not produce 1-to-1 unique mapping between URLs and values.\n\nfixes #3242",
+  "test_files": [
+    "tests/test_routing.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_routing.py::test_converter"
+  ],
+  "pass_to_pass": [
+    "tests/test_routing.py::test_uuid_converter",
+    "tests/test_routing.py::test_converter_with_tuples",
+    "tests/test_routing.py::test_nested_regex_groups",
+    "tests/test_routing.py::test_default_converters",
+    "tests/test_routing.py::test_anyconverter",
+    "tests/test_routing.py::test_any_converter_build_validates_value"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3243: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

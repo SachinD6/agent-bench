@@ -1,0 +1,21 @@
+{
+  "id": "werkzeug__pr-3235",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3235",
+  "base_commit": "941a553e2a713bd5a70595d7f532be2dda8c6c4d",
+  "fix_commit": "218a653fd952b0a7fde05657dff00c40be5b8291",
+  "merged_at": "2026-08-12T03:05:51Z",
+  "issue_text": "Only handle base 10 and 16, and check for the specific digit characters for each. This disallows `0x` prefix for base 16. Only strip space and tab, not other unexpected Unicode space characters. Change chunked encoding to remove trailing newline when reading chunk number.",
+  "test_files": [
+    "tests/test_internal.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_internal.py::test_plain_int"
+  ],
+  "pass_to_pass": [
+    "tests/test_internal.py::test_wrapper_internals"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3235: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

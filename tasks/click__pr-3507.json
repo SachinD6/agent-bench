@@ -1,0 +1,28 @@
+{
+  "id": "click__pr-3507",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3507",
+  "base_commit": "8240d25bdbb8c081b745199620b8f2fe03b10579",
+  "fix_commit": "97210f24eb22399eb6db87d01bfef14f78862d01",
+  "merged_at": "2026-05-27T16:23:34Z",
+  "issue_text": "This PR show optional subcommands in the help screen as `[COMMAND]` instead of `COMMAND`.\n\nThe [bracket syntax is a convention described in POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html) for optional argument and operands. There is no subcommand concept in POSIX, so a subcommand in the context of Click can be considered as an operand as it is positioned after the CLI invokation.\n\nCloses #3059.",
+  "test_files": [
+    "tests/test_arguments.py",
+    "tests/test_commands.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_arguments.py::test_argument_metavar_marks_optional",
+    "tests/test_commands.py::test_subcommand_metavar_marks_optional"
+  ],
+  "pass_to_pass": [
+    "tests/test_arguments.py::test_deprecated_warning",
+    "tests/test_commands.py::test_aliased_command_canonical_name",
+    "tests/test_arguments.py::test_deprecated_usage",
+    "tests/test_commands.py::test_invoked_subcommand",
+    "tests/test_arguments.py::test_implicit_non_required",
+    "tests/test_arguments.py::test_deprecated_required"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3507: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

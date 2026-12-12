@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3901",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3901",
+  "base_commit": "6d34602f4b0668a61873af1c547bfd40cb7deffc",
+  "fix_commit": "5125851aaa19840c82b9811193b2c2d6cf245326",
+  "merged_at": "2026-11-04T18:53:30Z",
+  "issue_text": "This PR is a small consistency fix, that is aligning the way the `(DEPRECATED)` label is translated in options, arguments and commands.\n\nIn the latter, the deprecation text was translated in addition to the label, which is not the behavior of options and arguments.\n\nRelated to: https://github.com/janluke/cloup/pull/244",
+  "test_files": [
+    "tests/test_commands.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_commands.py::test_deprecated_help_text_is_not_translated"
+  ],
+  "pass_to_pass": [
+    "tests/test_commands.py::test_deprecated_empty_help_no_leading_space",
+    "tests/test_commands.py::test_deprecated_in_invocation",
+    "tests/test_commands.py::test_deprecated_in_help_messages",
+    "tests/test_commands.py::test_command_parse_args_collects_option_prefixes",
+    "tests/test_commands.py::test_unprocessed_options",
+    "tests/test_commands.py::test_group_parse_args_collects_base_option_prefixes"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3901: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

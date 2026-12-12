@@ -1,0 +1,22 @@
+{
+  "id": "click__pr-3805",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3805",
+  "base_commit": "3cbcf9b11546f4cf10b36d3e2e531733ba6fe001",
+  "fix_commit": "4295457ddc7b5ca9a733d59ca40d9651b02b9b1d",
+  "merged_at": "2026-08-29T15:12:36Z",
+  "issue_text": "Just a small issue I encountered on Python 3.10, where `Enum` has no `__deepcopy__`. Now that every parameter have a sentinel, `copy.deepcopy()` of any `Option`, `Argument` or `Command` fails on Python 3.10. And `pickle` fails on every Python version. This PR fix this issue.",
+  "test_files": [
+    "tests/test_utils/test_sentinel.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_utils/test_sentinel.py::test_sentinel_duplication_preserves_identity",
+    "tests/test_utils/test_sentinel.py::test_parameter_duplication"
+  ],
+  "pass_to_pass": [
+    "tests/test_utils/test_sentinel.py::test_unset_sentinel"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3805: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

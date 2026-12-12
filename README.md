@@ -110,10 +110,45 @@ grading with `reason_code` `passed`. It used 217530 prompt tokens and
 USD, and allowance 0.00525732 USD with the default 1.0 USD run budget
 cap.
 
+## Phase 4 task mining
+
+Phase 4 adds `harness/mine.py`. It lists merged PRs with `gh`, clones each
+repo into `.cache/<slug>`, derives fail-to-pass tests from AST changes
+between the merge commit first parent and the merge commit, and picks
+nearest unchanged tests as pass-to-pass. Each candidate gets a Docker image
+built from its exact base snapshot at tag
+`agent-bench-<slug>:<base first seven characters>`. A candidate is accepted
+only when the unfixed code fails the fail-to-pass group and passes the
+pass-to-pass group in three identical runs and the real fix passes. Accepted
+tasks land in `tasks/<slug>__pr-<number>.json` with `validated` set to true.
+The mining report lands in `results/mining-report.json`.
+
+```sh
+uv run python -m harness.mine \
+  --repo pallets/click --repo pallets/flask --repo pallets/werkzeug \
+  --quota pallets/click=12 --quota pallets/flask=11 \
+  --quota pallets/werkzeug=10 --max-prs 250 --command-timeout 180
+```
+
+`images/flask/Dockerfile` pins blinker 1.9.0, click 8.1.8, itsdangerous
+2.2.0, jinja2 3.1.6, markupsafe 3.0.3, werkzeug 3.1.3, and pytest 9.2.0.
+`images/werkzeug/Dockerfile` pins markupsafe 3.0.3, ephemeral_port_reserve
+1.1.4 (its test conftest imports it), and pytest 9.2.0. Both install runtime
+dependencies before copying the snapshot and finish with an editable
+install, so agent edits under `src/` take effect without a reinstall.
+
+The Phase 4 run validated 30 tasks in total. Click has 19 tasks including
+the Phase 2 task, Werkzeug has 10, and Flask has 1. The Flask quota of 11
+proved unreachable in 600 scanned PRs, since most Flask PRs change no test
+files and older bases fail pass-to-pass validation against the pinned
+modern dependencies. Click ran past its quota of 12 to reach the 30 task
+total.
+
 ## Limitations
 
 Phase 3 covers the model wrapper, task loading, sandbox grading, and
-the agent loop for one Click task. The loop allows one tool call per
+the agent loop for one Click task. Phase 4 mined tasks are validated
+against their real fixes, but no agent run has graded them yet. The loop allows one tool call per
 step and defaults to 25 steps. The live run above fixed the task but
 used all 25 steps without submitting. Usage parsing tolerates missing
 fields, so a provider response without list cost, billed cost, or

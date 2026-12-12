@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3728",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3728",
+  "base_commit": "00e592cea702e0b2caa0dee42489fdb1c22cd845",
+  "fix_commit": "9c4dfdaebe0e6b2aabc566eb81f6f10eb5cd6ea1",
+  "merged_at": "2026-08-09T17:51:57Z",
+  "issue_text": "get_help_option_names() uses a set which is not ordered.\nThe return value is used by mkdocs-click making the\nmkdocs-doc package in Debian not reproducible:\n\nhttps://reproduce.debian.net/all/unstable.html#mkdocs-doc",
+  "test_files": [
+    "tests/test_commands.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_commands.py::test_get_help_option_names"
+  ],
+  "pass_to_pass": [
+    "tests/test_commands.py::test_help_param_priority",
+    "tests/test_commands.py::test_iter_params_for_processing",
+    "tests/test_commands.py::test_unprocessed_options",
+    "tests/test_commands.py::test_deprecated_in_help_messages",
+    "tests/test_commands.py::test_deprecated_empty_help_no_leading_space",
+    "tests/test_commands.py::test_group_add_command_name"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3728: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,29 @@
+{
+  "id": "werkzeug__pr-3327",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3327",
+  "base_commit": "0819a2a9b262aceab39d19ef30f3824d6048daf4",
+  "fix_commit": "456407ae4201661b14f726e1409db185418b6df7",
+  "merged_at": "2026-10-14T03:54:58Z",
+  "issue_text": "closes #3318\n\n`Response.location` and `content_location` properties use `iri_to_uri`. Deprecate doing so in `get_wsgi_headers`.",
+  "test_files": [
+    "tests/test_utils.py",
+    "tests/test_wrappers.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_utils.py::test_redirect",
+    "tests/test_wrappers.py::test_urlfication",
+    "tests/test_wrappers.py::test_location_header_autocorrect"
+  ],
+  "pass_to_pass": [
+    "tests/test_wrappers.py::test_other_method_payload",
+    "tests/test_wrappers.py::test_new_response_iterator_behavior",
+    "tests/test_utils.py::test_redirect_xss",
+    "tests/test_wrappers.py::test_204_and_1XX_response_has_no_content_length",
+    "tests/test_wrappers.py::test_response_content_length_uses_encode",
+    "tests/test_utils.py::test_redirect_with_custom_response_class"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3327: 3 source file(s), 3 fail-to-pass test(s).",
+  "validated": true
+}

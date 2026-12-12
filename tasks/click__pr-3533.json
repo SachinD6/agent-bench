@@ -1,0 +1,27 @@
+{
+  "id": "click__pr-3533",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3533",
+  "base_commit": "cd9bdd96a9dcc8e4ecabd45b5c244dbc70034484",
+  "fix_commit": "4df304c658666f34a5ca4335ab0da15832f02f9e",
+  "merged_at": "2026-06-03T16:04:40Z",
+  "issue_text": "Complete the partial fix proposed in https://github.com/pallets/click/pull/3482 for https://github.com/pallets/click/issues/3449.\n\nThis PR reproduce the case highlighted in #3449 where a stream that is not managed by the pager machinery is closed by it unconditionally.\n\nAs  extra bonuses:\n- replace `_SkipClose` with `utils.KeepOpenFile`\n- document `KeepOpenFile`\n- eliminate a dead `elif isinstance(stream, t.BinaryIO)` branch as non-buffered text streams can be yielded as-is\n\nThis is a follow up of #3482 which is a follow up of #3405 which is a follow up of #1572.\n\nCC @ChrisPappalardo @AndreasBackx @craigds",
+  "test_files": [
+    "tests/test_termui.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_termui.py::test_get_pager_file_missing_pager_keeps_borrowed_stream_open",
+    "tests/test_termui.py::test_echo_via_pager_tty_pager_missing"
+  ],
+  "pass_to_pass": [
+    "tests/test_termui.py::test_get_pager_file_pager_unset_falls_back_when_no_default",
+    "tests/test_termui.py::test_get_pager_file_nullpager_wraps_textio_stream",
+    "tests/test_termui.py::test_get_pager_file_pager_missing_binary_falls_back",
+    "tests/test_termui.py::test_get_pager_file_nullpager_keeps_stringio_stream",
+    "tests/test_termui.py::test_get_pager_file_flushes_stream_on_exception",
+    "tests/test_termui.py::test_echo_via_pager_streams_each_write"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3533: 2 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

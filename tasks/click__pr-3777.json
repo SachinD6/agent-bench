@@ -1,0 +1,29 @@
+{
+  "id": "click__pr-3777",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3777",
+  "base_commit": "61b69e967e525bd502f5bf42def4d551e761fe0e",
+  "fix_commit": "2103e157683c5e4cadc8ee1838df526a54bde9a4",
+  "merged_at": "2026-08-19T15:20:27Z",
+  "issue_text": "Another PR following up on pager refactors that:\n- Forwards all user's parameters set in `PAGER`\n- Improve detection of raw mode by extending flag and option parsing\n- Fix detection of `less.exe` on Windows (even if not currently exercised, this make the method future-proof)\n\nBut more importantly: adds dozen of testing with weird edge-cases around pager's internal methods.\n\nFollows up on:\n- https://github.com/pallets/click/pull/3767\n- https://github.com/pallets/click/pull/3776",
+  "test_files": [
+    "tests/test_termui.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_termui.py::test_pipepager_less_detection_matches_stem",
+    "tests/test_termui.py::test_pipepager_less_detection_case_insensitive_on_windows",
+    "tests/test_termui.py::test_pipepager_less_raw_mode_detection",
+    "tests/test_termui.py::test_tempfile_pager_passes_pager_params"
+  ],
+  "pass_to_pass": [
+    "tests/test_termui.py::test_tempfile_pager_handles_ansi",
+    "tests/test_termui.py::test_tempfile_pager_closes_file_before_unlink",
+    "tests/test_termui.py::test_echo_via_pager_real_pager_handles_ansi",
+    "tests/test_termui.py::test_echo_via_pager_streams_each_write",
+    "tests/test_termui.py::test_tempfile_pager_accepts_text",
+    "tests/test_termui.py::test_get_pager_file_with_real_pager_binary_stream"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3777: 1 source file(s), 4 fail-to-pass test(s).",
+  "validated": true
+}

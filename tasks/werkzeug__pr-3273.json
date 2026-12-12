@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3273",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3273",
+  "base_commit": "a33190bffb7f6dd4c7084c08257b4542689b8c66",
+  "fix_commit": "f97c305673ba121a1dae6764c37e8be48907a1d1",
+  "merged_at": "2026-09-13T16:07:15Z",
+  "issue_text": "closes #3271\n\n`UserAgent` subclasses `str`, `string` is now a property that returns `str(self)`. It implements `__getattribute__`, allowing any attribute that `str` has, while showing a warning for any extra attribute that will go away (`to_header`, `browser`, etc).",
+  "test_files": [
+    "tests/test_wrappers.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_wrappers.py::test_user_agent"
+  ],
+  "pass_to_pass": [
+    "tests/test_wrappers.py::test_stream_wrapping",
+    "tests/test_wrappers.py::test_etag_request",
+    "tests/test_wrappers.py::test_data_descriptor_triggers_parsing",
+    "tests/test_wrappers.py::test_get_data_method_parsing_caching_behavior",
+    "tests/test_wrappers.py::test_accept",
+    "tests/test_wrappers.py::test_etag_response"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3273: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3255",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3255",
+  "base_commit": "12abecb2de7ddf4767570c67dc3a5a1fc5b9c81d",
+  "fix_commit": "263f5caf2e26ebd85e38f899628c22f6813c7a2f",
+  "merged_at": "2026-08-21T22:15:39Z",
+  "issue_text": "When parsing `Range: bytes=-0`, `-0` gets recognized as a suffix length, but then Python parses `-0` to `0`. `-0` is an invalid suffix length, so return `None`",
+  "test_files": [
+    "tests/test_http.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_http.py::TestRange::test_range_parsing"
+  ],
+  "pass_to_pass": [
+    "tests/test_http.py::TestRange::test_if_range_parsing",
+    "tests/test_http.py::TestHTTPUtility::test_cookie_partitioned_sets_secure",
+    "tests/test_http.py::TestHTTPUtility::test_cookie_partitioned",
+    "tests/test_http.py::TestHTTPUtility::test_cookie_samesite_invalid",
+    "tests/test_http.py::TestHTTPUtility::test_cookie_samesite_attribute",
+    "tests/test_http.py::TestRange::test_content_range_parsing"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3255: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

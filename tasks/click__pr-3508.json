@@ -1,0 +1,27 @@
+{
+  "id": "click__pr-3508",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3508",
+  "base_commit": "5b1aba82745cbde04c75e0bab995e5ddf0804196",
+  "fix_commit": "648d7c403829013ade629d63ddbfe808f6b2b770",
+  "merged_at": "2026-05-23T08:21:30Z",
+  "issue_text": "My intention was to merge https://github.com/pallets/click/pull/3504 to `stable` to include it for the upcoming 8.4.2 release, but was distracted by the topic of the PR itself and forgot to retarget the base branch of the PR from `main` to `stable`. This is the well known issue discussed at https://github.com/pallets/click/discussions/3337.\n\nTo fix this, this PR just cherry-pick the c3535905 commit from `main` and target `stable` inclusion. The next sync of `stable` to `main` will be clean and be reconciled automaticcaly by a forward-merge.\n\nAs a bonus, I added the missing changelog entry for #3504, updated the admonition and added a regression test.",
+  "test_files": [
+    "tests/test_shell_completion.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_shell_completion.py::test_full_complete",
+    "tests/test_shell_completion.py::test_fish_format_completion_escapes_help"
+  ],
+  "pass_to_pass": [
+    "tests/test_shell_completion.py::test_source_uses_lf_line_endings",
+    "tests/test_shell_completion.py::test_full_source",
+    "tests/test_shell_completion.py::test_files_closed",
+    "tests/test_shell_completion.py::test_completion_item_data",
+    "tests/test_shell_completion.py::test_add_completion_class_decorator",
+    "tests/test_shell_completion.py::test_add_different_name"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3508: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

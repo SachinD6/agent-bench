@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug__pr-3236",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3236",
+  "base_commit": "0ac9f126e143498a2357b62e7cdbb0d45f004205",
+  "fix_commit": "a2bf38cf9c9501cc64fb324f5229543023c527bb",
+  "merged_at": "2026-08-13T04:09:37Z",
+  "issue_text": "`host_is_trusted` validates that `1 <= port <= 65535`. 0 is a valid port, but not in the context of a host.\n\nIt also disallows leading zeros, for example `08443`. I couldn't find a definitive spec for whether this was allowed or not. Firefox will navigate to https://example.com:08443, but rewrites it as `8443` when clicking the link or entering it in the address bar, and the dev tools shows the request without leading zeros. HTTPWG says nothing about leading zeros. WhatWG URL standard https://url.spec.whatwg.org/#port-state specifies that it is a 16-bit unsigned integer \"0 to 65535 inclusive\". So I've taken that to mean that leading zeros are not allowed in the port, but that clients might normalize them. That ensures there's not multiple representations of the same value, not sure if that would matter or not.",
+  "test_files": [
+    "tests/sansio/test_utils.py"
+  ],
+  "fail_to_pass": [
+    "tests/sansio/test_utils.py::test_get_host_invalid"
+  ],
+  "pass_to_pass": [
+    "tests/sansio/test_utils.py::test_get_content_length",
+    "tests/sansio/test_utils.py::test_get_host_missing",
+    "tests/sansio/test_utils.py::test_get_host_unix",
+    "tests/sansio/test_utils.py::test_get_host"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3236: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

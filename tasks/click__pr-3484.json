@@ -1,0 +1,31 @@
+{
+  "id": "click__pr-3484",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3484",
+  "base_commit": "4b24a6c8f6658ef89fd6db4dcaf8ee88eef75dfa",
+  "fix_commit": "d42f15b71757de791a5781fb179fd972da9169f5",
+  "merged_at": "2026-05-21T15:20:36Z",
+  "issue_text": "### Summary\n\nClick 8.4.0 moved `set_parameter_source()` to after `process_value()` when fixing flag-group arbitration ([#3403](https://github.com/pallets/click/issues/3403), [#3404](https://github.com/pallets/click/pull/3404)). That broke a case wasn't meant to change: anything that calls `get_parameter_source()` during type conversion or in an eager callback saw `None`, even though `consume_value()` had already figured out where the value came from ([#3458](https://github.com/pallets/click/issues/3458)).\n\nThis is affecting Flask: with Click 8.4.0, `FLASK_DEBUG=1` in the environment was ignored because `_set_debug` runs as an eager callback and could no longer see that the `--debug` flag was only at its default ([pallets/flask#6025](https://github.com/pallets/flask/issues/6025)).\n\nThe fix is to record the source right after `consume_value()` and before `process_value()`, matching 8.3.3 timing for callbacks and custom types. Flag-group arbitration is the same as today.\n\nThere is a second, narrower issue on the same code path: recording the source early means a *losing* option in a feature-switch group briefly overwrites `_parameter_source` before arbitration runs.  I am solving it by restoring the previous source when an option loses the slot. That path is easy to miss in tests (shared `opts` may give the loser the same source as the winner), so there is a dedicated case in `test_bool_flag_group_parameter_source`. More detail is in the comments around `handle_parse_result`.\n\nfixes [#3458](https://github.com/pallets/click/issues/3458)\n\n### Tests added / updated\n\n- `tests/test_defaults.py` \u2014 issue repro (`ParamType.convert`), eager callback, Flask-style `_set_debug` guard\n- `tests/test_options.py` \u2014 `test_bool_flag_group_parameter_source` (includes a loser-restore case with `envvar`, not only CLI + `default_map`)",
+  "test_files": [
+    "tests/test_defaults.py",
+    "tests/test_options.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_defaults.py::test_parameter_source_during_paramtype_convert",
+    "tests/test_defaults.py::test_parameter_source_during_eager_callback",
+    "tests/test_defaults.py::test_flask_debug_env_not_stomped_by_default_flag",
+    "tests/test_defaults.py::test_parameter_source_on_parse_result_bypass",
+    "tests/test_options.py::test_bool_flag_group_parameter_source"
+  ],
+  "pass_to_pass": [
+    "tests/test_defaults.py::test_default_map_source",
+    "tests/test_defaults.py::test_lookup_default_override_respected",
+    "tests/test_options.py::test_bool_flag_group_competition_with_default_map",
+    "tests/test_defaults.py::test_lookup_default_callable_in_default_map",
+    "tests/test_defaults.py::test_lookup_default_returns_hides_sentinel",
+    "tests/test_options.py::test_bool_flag_group_competition_with_envvar"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3484: 1 source file(s), 5 fail-to-pass test(s).",
+  "validated": true
+}

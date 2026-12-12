@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3249",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3249",
+  "base_commit": "a6b49f446d479c802e9d479049f9271cfadbc3dd",
+  "fix_commit": "9163f9a36a54c0a795c5408b5c6681bff348d61d",
+  "merged_at": "2026-08-20T16:44:19Z",
+  "issue_text": "Been going over the regex parsers again. `findall`/`finditer` seem to be a little slower than a while loop and incrementing position, especially if they need to account for proper delimiters and skip invalid sections. Only space and tab are considered space in the spec. Make key a little stricter, disallow `\"`. Make token a little stricter, disallow space, tab, `\"`, and `;`. Avoid string slicing where possible.",
+  "test_files": [
+    "tests/test_http.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_http.py::TestHTTPUtility::test_parse_cookie"
+  ],
+  "pass_to_pass": [
+    "tests/test_http.py::TestHTTPUtility::test_dump_cookie",
+    "tests/test_http.py::TestHTTPUtility::test_bad_cookies",
+    "tests/test_http.py::TestHTTPUtility::test_is_resource_modified_for_range_requests",
+    "tests/test_http.py::TestHTTPUtility::test_empty_keys_are_ignored",
+    "tests/test_http.py::TestHTTPUtility::test_cookie_quoting",
+    "tests/test_http.py::TestHTTPUtility::test_parse_set_cookie_directive"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3249: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

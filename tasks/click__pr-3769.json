@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3769",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3769",
+  "base_commit": "8b44edfff7d9a6c895fa804148c16b3a0bc9efb5",
+  "fix_commit": "150d1071d69c5cdad7de78590013ffe56cf9e3bb",
+  "merged_at": "2026-08-15T17:56:58Z",
+  "issue_text": "This fix has been shipped in Click Extra for a couple of weeks and has been tested on a couple of production ready CLIs.\n\nCloses #3571.\n\nThis PR unfortunately close the honeypot of lazy LLMs contributions. \ud83d\ude01",
+  "test_files": [
+    "tests/test_termui.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_termui.py::test_progressbar_lands_on_final_position"
+  ],
+  "pass_to_pass": [
+    "tests/test_termui.py::test_progressbar_hidden_manual",
+    "tests/test_termui.py::test_progressbar_no_tty",
+    "tests/test_termui.py::test_progressbar_time_per_iteration",
+    "tests/test_termui.py::test_progressbar_eta",
+    "tests/test_termui.py::test_progressbar_format_eta",
+    "tests/test_termui.py::test_progressbar_length_hint"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3769: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

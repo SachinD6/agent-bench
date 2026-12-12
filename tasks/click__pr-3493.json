@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3493",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3493",
+  "base_commit": "d42f15b71757de791a5781fb179fd972da9169f5",
+  "fix_commit": "a5f5aa6d4012d256ccca24638f2642fc371e9f77",
+  "merged_at": "2026-05-21T22:46:00Z",
+  "issue_text": "Previously, an empty byte string could cause an exception if `nl=True`.\n\nThis PR narrows the type scope of `out`, to `bytes() | bytearray() | str` and handles all cases exhaustively.\n\nWe also change from `typing.Any`, which effectively disables typing for a variable, to `object`, which is more restrictive. See  https://mypy.readthedocs.io/en/latest/dynamic_typing.html#any-vs-object for more.\n\nfixes #3487",
+  "test_files": [
+    "tests/test_utils.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_utils.py::test_echo_custom_file"
+  ],
+  "pass_to_pass": [
+    "tests/test_utils.py::test_echo_no_streams",
+    "tests/test_utils.py::test_echo",
+    "tests/test_utils.py::test_styling",
+    "tests/test_utils.py::test_unstyle_other_ansi",
+    "tests/test_utils.py::test_filename_formatting",
+    "tests/test_utils.py::test_unset_sentinel"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3493: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

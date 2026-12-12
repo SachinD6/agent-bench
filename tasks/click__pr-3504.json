@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3504",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3504",
+  "base_commit": "bc36cd1a2b3bc18f401a98476154dbc5a2d212c9",
+  "fix_commit": "c3535905c77a29afc84861b29d3ad366ce5451bd",
+  "merged_at": "2026-05-23T07:05:17Z",
+  "issue_text": "See #3502 for details.\n\nThis PR reverts the changes introduced in #3126 and properly handles multi-line help strings by quoting `\\n` and replacing `\\t` with a space.\n\nAccording to the [Fish documentation](https://fishshell.com/docs/current/cmds/complete.html):\n\n> Command substitutions found in ARGUMENTS should return a newline-\n> separated list of arguments, and each argument may optionally have a tab\n> character followed by the argument description.\n\nfix #3043 and #3502",
+  "test_files": [
+    "tests/test_shell_completion.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_shell_completion.py::test_full_complete"
+  ],
+  "pass_to_pass": [
+    "tests/test_shell_completion.py::test_source_uses_lf_line_endings",
+    "tests/test_shell_completion.py::test_full_source",
+    "tests/test_shell_completion.py::test_completion_item_data",
+    "tests/test_shell_completion.py::test_add_different_name",
+    "tests/test_shell_completion.py::test_hidden",
+    "tests/test_shell_completion.py::test_zsh_full_complete_with_colons"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3504: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

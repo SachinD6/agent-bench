@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3238",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3238",
+  "base_commit": "a2bf38cf9c9501cc64fb324f5229543023c527bb",
+  "fix_commit": "3474ff43371fdb7d9c129d9a13021fda38812f2d",
+  "merged_at": "2026-08-13T17:08:31Z",
+  "issue_text": "Python defaults to 4300 digits for int/str conversion, and it can be changed at runtime. This is unlikely in the first place, since many clients and servers reject very long URLs already. In this case, `int(value)` raises a `ValueError`, which results in a 500 error. Only a `ValidationError` results in a 404.\n\nI considered having the matcher catch `ValueError` instead of only `ValidationError`. After all, `ValidationError` is a subclass of `ValueError`, so perhaps that was intended. In the end, I kept the documented behavior of only handling `ValidationError`, since it seems better to encourage devs to understand the custom converters they're writing and exactly how they can fail.\n\nfixes part of #3237",
+  "test_files": [
+    "tests/test_routing.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_routing.py::test_int_converter_404"
+  ],
+  "pass_to_pass": [
+    "tests/test_routing.py::test_uuid_converter",
+    "tests/test_routing.py::test_converter_with_tuples",
+    "tests/test_routing.py::test_default_converters",
+    "tests/test_routing.py::test_nested_regex_groups",
+    "tests/test_routing.py::test_complex_routing_rules",
+    "tests/test_routing.py::test_anyconverter"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3238: 2 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

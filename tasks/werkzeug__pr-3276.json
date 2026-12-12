@@ -1,0 +1,26 @@
+{
+  "id": "werkzeug__pr-3276",
+  "repo": "pallets/werkzeug",
+  "pr_url": "https://github.com/pallets/werkzeug/pull/3276",
+  "base_commit": "f97c305673ba121a1dae6764c37e8be48907a1d1",
+  "fix_commit": "7641d4990f06d583425a4e6ba25e9d2f18934885",
+  "merged_at": "2026-09-14T17:00:19Z",
+  "issue_text": "closed #3275\n\nA side note, `environ_property` was essentially just overhead. We weren't using `dump_func`, it was never writable (and should never be), and it required an extra function call to get the environ first. It saved no lines compared to using `@property` on a function with a docstring.",
+  "test_files": [
+    "tests/test_utils.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_utils.py::test_environ_property"
+  ],
+  "pass_to_pass": [
+    "tests/test_utils.py::test_inspect_treats_cached_property_as_property",
+    "tests/test_utils.py::test_import_string",
+    "tests/test_utils.py::test_invalidate_cached_property",
+    "tests/test_utils.py::test_import_string_provides_traceback",
+    "tests/test_utils.py::test_can_set_cached_property",
+    "tests/test_utils.py::test_import_string_attribute_error"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3276: 3 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

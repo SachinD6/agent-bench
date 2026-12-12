@@ -1,0 +1,28 @@
+{
+  "id": "click__pr-3509",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3509",
+  "base_commit": "648d7c403829013ade629d63ddbfe808f6b2b770",
+  "fix_commit": "29bacc773e817b2e49a75b6258399dc3e129b031",
+  "merged_at": "2026-05-27T04:53:13Z",
+  "issue_text": "A bug I stumble upon while reviewing https://github.com/pallets/click/pull/3473 : the `(DEPRECATED)` label can be rendered with a leading empty space in certain cases. This PR fix this.\n\nThis is likely an edge-case that was missed during https://github.com/pallets/click/pull/3423 review.",
+  "test_files": [
+    "tests/test_commands.py",
+    "tests/test_options.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_commands.py::test_deprecated_empty_help_no_leading_space",
+    "tests/test_options.py::test_deprecated_empty_help_no_leading_space"
+  ],
+  "pass_to_pass": [
+    "tests/test_options.py::test_deprecated_warning",
+    "tests/test_commands.py::test_deprecated_in_help_messages",
+    "tests/test_commands.py::test_deprecated_in_invocation",
+    "tests/test_options.py::test_deprecated_usage",
+    "tests/test_commands.py::test_command_parse_args_collects_option_prefixes",
+    "tests/test_options.py::test_invalid_option"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3509: 1 source file(s), 2 fail-to-pass test(s).",
+  "validated": true
+}

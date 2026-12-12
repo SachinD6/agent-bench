@@ -1,0 +1,26 @@
+{
+  "id": "click__pr-3764",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3764",
+  "base_commit": "150d1071d69c5cdad7de78590013ffe56cf9e3bb",
+  "fix_commit": "fc5c7f45da0a4443f60ba2d322fe4bf829977739",
+  "merged_at": "2026-08-16T23:40:03Z",
+  "issue_text": "This is a follow up on #3739, which fix an issue on Windows where an exception gets replaced by a `PermissionError: [WinError 32]` error instead of being raised within a pager.\n\nAlso of note, this restore a fix that was pushed in 8.0.2 by #1905 / #1956 / #2036 which was not reintegrated by the #1572 new feature for 8.4.0.",
+  "test_files": [
+    "tests/test_termui.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_termui.py::test_tempfile_pager_closes_file_before_unlink"
+  ],
+  "pass_to_pass": [
+    "tests/test_termui.py::test_tempfile_pager_handles_ansi",
+    "tests/test_termui.py::test_tempfile_pager_accepts_text",
+    "tests/test_termui.py::test_editor_unclosed_quote",
+    "tests/test_termui.py::test_prompt_required_with_required",
+    "tests/test_termui.py::test_prompt_required_false",
+    "tests/test_termui.py::test_get_pager_file_flushes_stream_on_exception"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3764: 1 source file(s), 1 fail-to-pass test(s).",
+  "validated": true
+}

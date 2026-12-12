@@ -1,0 +1,33 @@
+{
+  "id": "click__pr-3902",
+  "repo": "pallets/click",
+  "pr_url": "https://github.com/pallets/click/pull/3902",
+  "base_commit": "8abb77a8432e03ed14a95f972b44f905279415a7",
+  "fix_commit": "a46a95c733d0ed72f63cd2915f2bc4a09a7179f9",
+  "merged_at": "2026-11-12T16:28:55Z",
+  "issue_text": "Also fixes `write_usage` breaking a line inside an argument. Closes #3362.\n\nAlso reverts part of https://github.com/pallets/click/pull/3420 now that long words truncation is simplified.",
+  "test_files": [
+    "tests/test_compat.py",
+    "tests/test_formatting.py"
+  ],
+  "fail_to_pass": [
+    "tests/test_formatting.py::test_wrap_text_visible_width",
+    "tests/test_formatting.py::test_wrap_text_keeps_words_whole",
+    "tests/test_formatting.py::test_wrap_text_rejects_width_below_one",
+    "tests/test_formatting.py::test_wrap_under_indent_wider_than_width_returns",
+    "tests/test_formatting.py::test_write_usage_styled_prefix_keeps_arguments_on_one_line",
+    "tests/test_formatting.py::test_help_formatter_write_usage_keeps_arguments_whole",
+    "tests/test_formatting.py::test_help_formatter_keeps_words_whole"
+  ],
+  "pass_to_pass": [
+    "tests/test_compat.py::test_is_jupyter_kernel_output",
+    "tests/test_compat.py::test_should_strip_ansi",
+    "tests/test_compat.py::test_strip_ansi_removes_full_sequence",
+    "tests/test_compat.py::test_strip_ansi_is_superset_of_legacy",
+    "tests/test_compat.py::test_strip_ansi_mixed_content",
+    "tests/test_compat.py::test_strip_ansi_stops_at_final_byte"
+  ],
+  "test_command": "python -m pytest -q",
+  "difficulty_notes": "Mined from PR 3902: 2 source file(s), 7 fail-to-pass test(s).",
+  "validated": true
+}
