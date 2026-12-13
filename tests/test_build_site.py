@@ -98,6 +98,7 @@ def test_build_site_writes_page_data_and_charts(tmp_path):
     )
 
     assert result == 0
+    assert (out / ".nojekyll").is_file()
     page = (out / "index.html").read_text(encoding="utf-8")
     assert "3 of 4 runs passed" in page
     assert "appendix-model-x" in page

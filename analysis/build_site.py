@@ -796,6 +796,7 @@ def main(argv=None):
         appendix["by_model"],
     )
     (out / "index.html").write_text(page, encoding="utf-8")
+    (out / ".nojekyll").write_text("", encoding="utf-8")
     gitkeep = out / ".gitkeep"
     if gitkeep.is_file():
         gitkeep.unlink()
