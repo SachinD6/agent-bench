@@ -44,6 +44,30 @@ Phase 9 adds glm-5.4, minimax-m4, and gemini-4-argon on the same 31 tasks. Genui
 
 The Go rolling and weekly allowance limits were exhausted, and the monthly limit was also largely used at the last measurement. Blocked rows retry at scheduled allowance resets, so these counts will change as runs finish. These rows are partial and stay out of the headline table above until each model finishes all 31 tasks.
 
+### Labelling failed runs by hand
+
+Run the interactive labelling CLI from the repo root.
+
+```sh
+uv run python -m analysis.label
+```
+
+The defaults read `results/runs-v2.sqlite`, load task text from `tasks/`, read patches and step logs from `results/runs-v2/`, and write labels to `results/analysis-v2/failure_labels.csv`. A v1 DB name such as `results/runs.sqlite` defaults to `results/analysis/failure_labels.csv` instead. Pass `--db`, `--tasks-dir`, `--runs-dir`, or `--labels-csv` to change any of these paths.
+
+Each failed run shows its task issue text, patch, and last steps, with the suggested label marked as a hint only. The prompt choices in order are `wrong_file`, `right_file_wrong_fix`, `broke_other_tests`, `looped`, `gave_up`, `edited_tests`, `ran_out_of_steps`, and `other`. Enter a number, `s` to skip, or `q` to quit. Pressing Enter with no input also skips the run.
+
+Every accepted label is written to the CSV before the next prompt, so quitting or closing the terminal loses no recorded label. Running the command again resumes at the first run with an empty `manual_label`. Existing `manual_label` values are never overwritten, and labelled rows are skipped during the walk. Rows already in the CSV stay in the file even when their run is no longer a candidate.
+
+Useful flags include:
+
+```sh
+uv run python -m analysis.label --summary
+uv run python -m analysis.label --limit 5
+uv run python -m analysis.label --include-errors --last-n 12
+```
+
+`--summary` prints manual label counts by model and exits without prompting. `--limit` caps how many pending runs one session visits. `--include-errors` adds completed failed runs whose `stop_reason` is `error`, which the default run excludes. `--last-n` sets how many recent steps each run display shows.
+
 ## Phase 10 step-cap sensitivity
 
 The v1 and v2 headline passes grade the working-tree patch even when the agent never submits. Dual recording for v3 experiments stores both the as-submitted grade and the at-cap grade beside the step cap. Legacy mode stays the default so the recorded grids remain comparable.
