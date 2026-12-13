@@ -1,15 +1,19 @@
 import asyncio
+import copy
 import sqlite3
 from types import SimpleNamespace
 
 import pytest
 
+import harness.run as run_module
 from harness.models import BudgetTracker
 from harness.run import (
     RunConfig,
     RunOutcome,
     RunSpec,
+    _dual_grades,
     build_specs,
+    default_config_hash,
     execute_grid,
     init_db,
 )
@@ -361,4 +365,277 @@ def test_init_db_schema_has_composite_primary_key(tmp_path):
     assert "idx_runs_status" in sqlite_indexes
     assert "idx_runs_task_id" in sqlite_indexes
     assert isinstance(db, sqlite3.Connection)
+    db.close()
+
+
+def test_legacy_config_hash_still_matches_v2_grid():
+    kwargs = {
+        "max_steps": 18,
+        "timeout_seconds": 600.0,
+        "command_timeout": 120,
+    }
+    assert default_config_hash(**kwargs) == "a7fa3fdc4267"
+    assert default_config_hash(mode="legacy", **kwargs) == "a7fa3fdc4267"
+    config = RunConfig(
+        models=("muse-ember-1.1-free",),
+        seeds=(0,),
+        timeout_seconds=600.0,
+    )
+    assert config.mode == "legacy"
+    assert config.config_hash == "a7fa3fdc4267"
+
+
+def test_dual_config_hash_differs_and_tracks_prompt_and_tools(
+    monkeypatch,
+):
+    kwargs = {
+        "max_steps": 18,
+        "timeout_seconds": 600.0,
+        "command_timeout": 120,
+    }
+    dual = default_config_hash(mode="dual", **kwargs)
+    assert dual != default_config_hash(**kwargs)
+
+    original_prompt = run_module.SYSTEM_PROMPT
+    monkeypatch.setattr(
+        run_module, "SYSTEM_PROMPT", original_prompt + "\nChanged prompt."
+    )
+    assert default_config_hash(mode="dual", **kwargs) != dual
+
+    monkeypatch.setattr(run_module, "SYSTEM_PROMPT", original_prompt)
+    tools = copy.deepcopy(run_module.TOOL_DEFINITIONS)
+    tools[0]["function"]["description"] = "Changed description."
+    monkeypatch.setattr(run_module, "TOOL_DEFINITIONS", tools)
+    assert default_config_hash(mode="dual", **kwargs) != dual
+
+
+@pytest.mark.parametrize(
+    "submitted,passed,expected",
+    [
+        (False, False, (False, False)),
+        (False, True, (False, True)),
+        (True, False, (False, False)),
+        (True, True, (True, True)),
+    ],
+)
+def test_dual_grades_truth_table(submitted, passed, expected):
+    assert _dual_grades(submitted, passed) == expected
+
+
+def test_unknown_run_mode_is_rejected():
+    with pytest.raises(ValueError):
+        RunConfig(models=("model-a",), seeds=(0,), mode="bogus")
+    with pytest.raises(ValueError):
+        default_config_hash(
+            max_steps=18,
+            timeout_seconds=600.0,
+            command_timeout=120,
+            mode="bogus",
+        )
+
+
+def test_execute_grid_stores_dual_fields_and_step_cap(tmp_path):
+    db = init_db(tmp_path / "runs.sqlite")
+    config = _config(
+        concurrency=1,
+        max_steps=30,
+        mode="dual",
+        config_hash="cfg-dual",
+    )
+    outcomes = {
+        "task-0": _outcome(
+            submitted=True,
+            graded_as_submitted=True,
+            graded_at_cap=True,
+        ),
+        "task-1": _outcome(
+            passed=True,
+            submitted=False,
+            graded_as_submitted=False,
+            graded_at_cap=True,
+            stop_reason="max_steps",
+        ),
+        "task-2": _outcome(
+            passed=False,
+            reason_code="wrong_behaviour",
+            submitted=True,
+            graded_as_submitted=False,
+            graded_at_cap=False,
+        ),
+    }
+    running_rows = {}
+
+    async def fake(spec):
+        running = db.execute(
+            "SELECT status, step_cap FROM runs WHERE run_id = ?",
+            (spec.run_id,),
+        ).fetchone()
+        running_rows[spec.task_id] = (running["status"], running["step_cap"])
+        return outcomes[spec.task_id]
+
+    counts = _run(
+        _specs(3),
+        run_one=fake,
+        tracker=BudgetTracker(cap_usd=10.0),
+        db=db,
+        config=config,
+    )
+    assert counts["completed"] == 3
+    assert set(running_rows.values()) == {("running", 30)}
+    rows = {row["task_id"]: row for row in _rows(db)}
+    assert rows["task-0"]["submitted"] == 1
+    assert rows["task-0"]["graded_as_submitted"] == 1
+    assert rows["task-0"]["graded_at_cap"] == 1
+    assert rows["task-0"]["passed"] == 1
+    assert rows["task-1"]["submitted"] == 0
+    assert rows["task-1"]["graded_as_submitted"] == 0
+    assert rows["task-1"]["graded_at_cap"] == 1
+    assert rows["task-1"]["passed"] == 1
+    assert rows["task-2"]["submitted"] == 1
+    assert rows["task-2"]["graded_as_submitted"] == 0
+    assert rows["task-2"]["graded_at_cap"] == 0
+    assert {row["step_cap"] for row in rows.values()} == {30}
+    assert {row["temperature"] for row in rows.values()} == {None}
+    db.close()
+
+
+def test_execute_grid_skipped_budget_rows_carry_step_cap(tmp_path):
+    db = init_db(tmp_path / "runs.sqlite")
+    tracker = BudgetTracker(cap_usd=0.05)
+
+    async def fake(spec):
+        tracker.record(cost_usd=0.1)
+        return _outcome(cost_usd=0.1, submitted=True)
+
+    counts = _run(
+        _specs(3),
+        run_one=fake,
+        tracker=tracker,
+        db=db,
+        config=_config(
+            concurrency=1,
+            max_steps=42,
+            config_hash="cfg-skip",
+        ),
+    )
+    assert counts["skipped_budget"] == 2
+    rows = {row["task_id"]: row for row in _rows(db)}
+    for task_id in ("task-1", "task-2"):
+        assert rows[task_id]["status"] == "skipped_budget"
+        assert rows[task_id]["step_cap"] == 42
+        assert rows[task_id]["submitted"] == 0
+        assert rows[task_id]["graded_as_submitted"] is None
+        assert rows[task_id]["graded_at_cap"] is None
+    db.close()
+
+
+_OLD_SCHEMA = """
+CREATE TABLE runs (
+    run_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    seed INTEGER NOT NULL,
+    config_hash TEXT NOT NULL,
+    status TEXT NOT NULL,
+    passed INTEGER NOT NULL DEFAULT 0,
+    reason_code TEXT NOT NULL DEFAULT '',
+    stop_reason TEXT NOT NULL DEFAULT '',
+    steps INTEGER NOT NULL DEFAULT 0,
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    billed_usd REAL NOT NULL DEFAULT 0,
+    allowance_usd REAL NOT NULL DEFAULT 0,
+    error TEXT,
+    log_path TEXT,
+    patch_path TEXT,
+    started_at TEXT,
+    finished_at TEXT,
+    PRIMARY KEY (run_id, config_hash)
+);
+"""
+
+
+def test_init_db_migrates_old_schema_and_preserves_legacy_row(tmp_path):
+    db_path = tmp_path / "runs.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(_OLD_SCHEMA)
+    conn.execute(
+        "INSERT INTO runs (run_id, task_id, model, seed, config_hash, "
+        "status, passed, reason_code, stop_reason, steps, started_at, "
+        "finished_at) VALUES (?, ?, ?, 0, 'a7fa3fdc4267', 'completed', "
+        "1, 'passed', 'max_steps', 18, 't0', 't1')",
+        ("legacy-run", "task-legacy", "model-a"),
+    )
+    conn.commit()
+    conn.close()
+
+    db = init_db(db_path)
+    columns = [
+        row[1] for row in db.execute("PRAGMA table_info('runs')").fetchall()
+    ]
+    for new_column in (
+        "submitted",
+        "graded_as_submitted",
+        "graded_at_cap",
+        "step_cap",
+        "temperature",
+        "source_config_hash",
+    ):
+        assert columns.count(new_column) == 1
+    legacy = db.execute(
+        "SELECT * FROM runs WHERE run_id = 'legacy-run'"
+    ).fetchone()
+    assert legacy["passed"] == 1
+    assert legacy["stop_reason"] == "max_steps"
+    assert legacy["submitted"] == 0
+    assert legacy["graded_as_submitted"] is None
+    assert legacy["graded_at_cap"] is None
+    assert legacy["step_cap"] is None
+    assert legacy["temperature"] is None
+    assert legacy["source_config_hash"] is None
+
+    config = RunConfig(
+        models=("model-a",),
+        seeds=(0,),
+        concurrency=1,
+        max_steps=30,
+        timeout_seconds=600.0,
+        mode="dual",
+    )
+    assert config.config_hash != "a7fa3fdc4267"
+
+    async def fake(spec):
+        return _outcome(
+            submitted=True,
+            graded_as_submitted=True,
+            graded_at_cap=True,
+        )
+
+    counts = _run(
+        [RunSpec(task_id="task-dual", model="model-a", seed=0)],
+        run_one=fake,
+        tracker=BudgetTracker(cap_usd=10.0),
+        db=db,
+        config=config,
+    )
+    assert counts["completed"] == 1
+    dual = db.execute(
+        "SELECT * FROM runs WHERE task_id = 'task-dual'"
+    ).fetchone()
+    assert dual["config_hash"] == config.config_hash
+    assert dual["submitted"] == 1
+    assert dual["graded_as_submitted"] == 1
+    assert dual["graded_at_cap"] == 1
+    assert dual["step_cap"] == 30
+    assert dual["temperature"] is None
+    assert dual["source_config_hash"] is None
+    db.close()
+
+    db = init_db(db_path)
+    assert len(_rows(db)) == 2
+    columns = [
+        row[1] for row in db.execute("PRAGMA table_info('runs')").fetchall()
+    ]
+    assert columns.count("graded_at_cap") == 1
     db.close()

@@ -44,6 +44,10 @@ Phase 9 adds glm-5.4, minimax-m4, and gemini-4-argon on the same 31 tasks. Genui
 
 The Go rolling and weekly allowance limits were exhausted, and the monthly limit was also largely used at the last measurement. Blocked rows retry at scheduled allowance resets, so these counts will change as runs finish. These rows are partial and stay out of the headline table above until each model finishes all 31 tasks.
 
+## Phase 10 step-cap sensitivity
+
+The v1 and v2 headline passes grade the working-tree patch even when the agent never submits. Dual recording for v3 experiments stores both the as-submitted grade and the at-cap grade beside the step cap. Legacy mode stays the default so the recorded grids remain comparable.
+
 ## Reproduce
 
 The recorded grid used seed 0 only, concurrency 3, at most 18 steps per

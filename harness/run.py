@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.agent import (
+    SYSTEM_PROMPT,
     TOOL_DEFINITIONS,
     AgentConfig,
     _load_dotenv,
@@ -42,6 +43,21 @@ _COLUMNS = (
     "patch_path",
     "started_at",
     "finished_at",
+    "submitted",
+    "graded_as_submitted",
+    "graded_at_cap",
+    "step_cap",
+    "temperature",
+    "source_config_hash",
+)
+
+_NEW_COLUMNS = (
+    ("submitted", "INTEGER NOT NULL DEFAULT 0"),
+    ("graded_as_submitted", "INTEGER"),
+    ("graded_at_cap", "INTEGER"),
+    ("step_cap", "INTEGER"),
+    ("temperature", "REAL"),
+    ("source_config_hash", "TEXT"),
 )
 
 _SCHEMA = """
@@ -66,6 +82,12 @@ CREATE TABLE IF NOT EXISTS runs (
     patch_path TEXT,
     started_at TEXT,
     finished_at TEXT,
+    submitted INTEGER NOT NULL DEFAULT 0,
+    graded_as_submitted INTEGER,
+    graded_at_cap INTEGER,
+    step_cap INTEGER,
+    temperature REAL,
+    source_config_hash TEXT,
     PRIMARY KEY (run_id, config_hash)
 );
 CREATE INDEX IF NOT EXISTS idx_runs_status ON runs (status);
@@ -100,6 +122,15 @@ class RunOutcome:
     error: str | None = None
     log_path: str | None = None
     patch_path: str | None = None
+    submitted: bool = False
+    graded_as_submitted: bool | None = None
+    graded_at_cap: bool | None = None
+
+
+def _dual_grades(
+    submitted: bool, grade_passed: bool
+) -> tuple[bool, bool]:
+    return (grade_passed and submitted, grade_passed)
 
 
 def default_config_hash(
@@ -108,18 +139,53 @@ def default_config_hash(
     timeout_seconds: float,
     command_timeout: int,
     tool_names: Iterable[str] | None = None,
+    mode: str = "legacy",
+    temperature: float | None = None,
+    max_tokens: int | None = None,
 ) -> str:
-    names = (
-        [tool["function"]["name"] for tool in TOOL_DEFINITIONS]
-        if tool_names is None
-        else list(tool_names)
-    )
-    payload = {
-        "command_timeout": command_timeout,
-        "max_steps": max_steps,
-        "timeout_seconds": timeout_seconds,
-        "tool_names": names,
-    }
+    if mode not in {"legacy", "dual"}:
+        raise ValueError(f"unknown run mode: {mode!r}")
+    if mode == "legacy":
+        names = (
+            [tool["function"]["name"] for tool in TOOL_DEFINITIONS]
+            if tool_names is None
+            else list(tool_names)
+        )
+        payload = {
+            "command_timeout": command_timeout,
+            "max_steps": max_steps,
+            "timeout_seconds": timeout_seconds,
+            "tool_names": names,
+        }
+    else:
+        definitions = TOOL_DEFINITIONS
+        names = (
+            [tool["function"]["name"] for tool in definitions]
+            if tool_names is None
+            else list(tool_names)
+        )
+        prompt_digest = hashlib.sha256(
+            SYSTEM_PROMPT.encode("utf-8")
+        ).hexdigest()
+        definitions_digest = hashlib.sha256(
+            json.dumps(
+                definitions,
+                sort_keys=True,
+                separators=(",", ":"),
+                default=str,
+            ).encode("utf-8")
+        ).hexdigest()
+        payload = {
+            "command_timeout": command_timeout,
+            "max_steps": max_steps,
+            "max_tokens": max_tokens,
+            "mode": mode,
+            "system_prompt_hash": prompt_digest,
+            "temperature": temperature,
+            "timeout_seconds": timeout_seconds,
+            "tool_definitions_hash": definitions_digest,
+            "tool_names": names,
+        }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
@@ -133,8 +199,11 @@ class RunConfig:
     timeout_seconds: float = 600
     command_timeout: int = 120
     config_hash: str = ""
+    mode: str = "legacy"
 
     def __post_init__(self) -> None:
+        if self.mode not in {"legacy", "dual"}:
+            raise ValueError(f"unknown run mode: {self.mode!r}")
         if not self.config_hash:
             object.__setattr__(
                 self,
@@ -143,6 +212,7 @@ class RunConfig:
                     max_steps=self.max_steps,
                     timeout_seconds=self.timeout_seconds,
                     command_timeout=self.command_timeout,
+                    mode=self.mode,
                 ),
             )
 
@@ -195,6 +265,12 @@ def init_db(path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(_SCHEMA)
+    existing = {
+        row[1] for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+    }
+    for name, declaration in _NEW_COLUMNS:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {declaration}")
     conn.execute(
         "UPDATE runs SET status = 'error', error = 'interrupted', "
         "finished_at = ? WHERE status = 'running'",
@@ -224,6 +300,12 @@ def _insert_row(
     error: str | None = None,
     log_path: str | None = None,
     patch_path: str | None = None,
+    submitted: bool = False,
+    graded_as_submitted: bool | None = None,
+    graded_at_cap: bool | None = None,
+    step_cap: int | None = None,
+    temperature: float | None = None,
+    source_config_hash: str | None = None,
 ) -> None:
     placeholders = ", ".join("?" for _ in _COLUMNS)
     db.execute(
@@ -250,6 +332,14 @@ def _insert_row(
             patch_path,
             started_at,
             finished_at,
+            int(submitted),
+            None
+            if graded_as_submitted is None
+            else int(graded_as_submitted),
+            None if graded_at_cap is None else int(graded_at_cap),
+            step_cap,
+            temperature,
+            source_config_hash,
         ),
     )
     db.commit()
@@ -345,13 +435,20 @@ async def execute_grid(
                         stamp,
                         stop_reason="budget_exceeded",
                         error=str(exc)[:500],
+                        step_cap=config.max_steps,
                     )
                 counts["skipped_budget"] += 1
                 return
             started_at = now()
             async with lock:
                 _insert_row(
-                    db, spec, config.config_hash, "running", started_at, None
+                    db,
+                    spec,
+                    config.config_hash,
+                    "running",
+                    started_at,
+                    None,
+                    step_cap=config.max_steps,
                 )
             try:
                 outcome = await run_one(spec)
@@ -366,6 +463,7 @@ async def execute_grid(
                         now(),
                         stop_reason="error",
                         error=str(exc)[:500],
+                        step_cap=config.max_steps,
                     )
                 counts["error"] += 1
                 return
@@ -389,6 +487,10 @@ async def execute_grid(
                     error=outcome.error,
                     log_path=outcome.log_path,
                     patch_path=outcome.patch_path,
+                    submitted=outcome.submitted,
+                    graded_as_submitted=outcome.graded_as_submitted,
+                    graded_at_cap=outcome.graded_at_cap,
+                    step_cap=config.max_steps,
                 )
             counts[outcome.status] = counts.get(outcome.status, 0) + 1
 
@@ -456,6 +558,7 @@ def make_real_run_one(
             diff_text=result.diff,
             command_timeout=config.command_timeout,
         )
+        graded_as, graded_at = _dual_grades(result.submitted, grade.passed)
         return RunOutcome(
             status="completed",
             passed=grade.passed,
@@ -470,6 +573,9 @@ def make_real_run_one(
             error=None,
             log_path=str(log_path),
             patch_path=str(patch_path),
+            submitted=result.submitted,
+            graded_as_submitted=graded_as,
+            graded_at_cap=graded_at,
         )
 
     return run_one
@@ -509,6 +615,7 @@ async def _run_cli(args) -> dict[str, Any]:
         max_steps=args.max_steps,
         timeout_seconds=args.timeout_seconds,
         command_timeout=args.command_timeout,
+        mode=args.mode,
     )
     tasks = _load_tasks(args.tasks_dir)
     if args.limit_tasks is not None:
@@ -533,6 +640,7 @@ async def _run_cli(args) -> dict[str, Any]:
     return {
         "counts": counts,
         "config_hash": config.config_hash,
+        "mode": config.mode,
         "tracker": {
             "cap_usd": tracker.cap_usd,
             "spent_usd": tracker.spent_usd,
@@ -551,6 +659,9 @@ def main(argv=None) -> int:
     parser.add_argument("--max-steps", type=int, default=18)
     parser.add_argument("--timeout-seconds", type=float, default=600)
     parser.add_argument("--command-timeout", type=int, default=120)
+    parser.add_argument(
+        "--mode", choices=("legacy", "dual"), default="legacy"
+    )
     parser.add_argument("--db", default="results/runs.sqlite")
     parser.add_argument("--runs-dir", default="results/runs")
     parser.add_argument("--tasks-dir", default="tasks")
