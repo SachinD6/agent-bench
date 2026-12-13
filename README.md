@@ -8,6 +8,42 @@
 | deepseek-v4.1-flash | 9/31 | 29.0 percent | 16.1 to 46.6 percent | $0.2486 |
 | muse-ember-1.1-free | 5/31 | 16.1 percent | 7.1 to 32.6 percent | $0.0000 |
 
+## Results visuals
+
+The charts and site preview below cover the completed v2 grid only. Phase 9 runs appear in the next section and stay out of these charts.
+
+![Bar chart of pass rate by model with 95 percent Wilson intervals](site/charts/pass_rate_by_model.png)
+
+Pass rates were 41.9 percent for glm-5.3-flash (95 percent Wilson CI 26.4 to 59.2 percent), 29.0 percent for deepseek-v4.1-flash (16.1 to 46.6 percent), and 16.1 percent for muse-ember-1.1-free (7.1 to 32.6 percent).
+
+![Bar chart of list cost per solved task by model](site/charts/cost_per_solved.png)
+
+Cost per solved task was $0.0135 for glm-5.3-flash, $0.0276 for deepseek-v4.1-flash, and $0 for the free muse-ember-1.1-free model.
+
+![Chart of steps used per model in completed runs](site/charts/steps_by_model.png)
+
+Median steps were 18 for all three models, and mean steps ranged from 15.4 for glm-5.3-flash to 17.2 for muse-ember-1.1-free.
+
+![Preview of the generated results site showing the v2 summary and model results table](docs/images/site-preview.png)
+
+Preview of the generated results site, captured from the top of the page at 1280 by 900.
+
+![Flow diagram from mined pull requests through validation, task files, sandbox runs, grading, records, analysis, and the static site](docs/images/workflow.png)
+
+Grading requires the fail-to-pass tests to pass while the pass-to-pass tests stay passing.
+
+## Phase 9 in progress
+
+Phase 9 adds glm-5.4, minimax-m4, and gemini-4-argon on the same 31 tasks. Genuine attempts count rows where `stop_reason` is not `error`. Passes count genuine attempts only.
+
+| Model | Genuine attempts | Passes | Blocked error rows | Status |
+| --- | --- | --- | --- | --- |
+| glm-5.4 | 10 | 1 | 21 | in progress |
+| minimax-m4 | 9 | 0 | 22 | in progress |
+| gemini-4-argon | 9 | 2 | 22 | in progress |
+
+The Go rolling and weekly allowance limits were exhausted, and the monthly limit was also largely used at the last measurement. Blocked rows retry at scheduled allowance resets, so these counts will change as runs finish. These rows are partial and stay out of the headline table above until each model finishes all 31 tasks.
+
 ## Reproduce
 
 The recorded grid used seed 0 only, concurrency 3, at most 18 steps per
