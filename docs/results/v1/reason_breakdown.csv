@@ -1,0 +1,13 @@
+model,reason_code,count
+deepseek-v4.1-flash,no_patch,19
+deepseek-v4.1-flash,passed,10
+deepseek-v4.1-flash,wrong_behaviour,1
+glm-5.3,no_patch,21
+glm-5.3,passed,8
+glm-5.3,wrong_behaviour,1
+minimax-m3,no_patch,28
+minimax-m3,passed,2
+qwen3.7-plus,passed,12
+qwen3.7-plus,wrong_behaviour,9
+qwen3.7-plus,no_patch,8
+qwen3.7-plus,broke_other_tests,1

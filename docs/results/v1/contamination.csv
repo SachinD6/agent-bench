@@ -1,0 +1,13 @@
+model,bucket,n,passed
+deepseek-v4.1-flash,before_cutoff,0,0
+deepseek-v4.1-flash,after_cutoff,30,10
+deepseek-v4.1-flash,unknown_cutoff,0,0
+glm-5.3,before_cutoff,0,0
+glm-5.3,after_cutoff,0,0
+glm-5.3,unknown_cutoff,30,8
+minimax-m3,before_cutoff,0,0
+minimax-m3,after_cutoff,30,2
+minimax-m3,unknown_cutoff,0,0
+qwen3.7-plus,before_cutoff,0,0
+qwen3.7-plus,after_cutoff,0,0
+qwen3.7-plus,unknown_cutoff,30,12

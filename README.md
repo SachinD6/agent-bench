@@ -210,11 +210,11 @@ python3 -m http.server 8000 --directory site
   mind.
 - **Docker and network.** Image builds need network access for package
   installs. Graded containers run offline with network set to none.
-- **Reruns are the source of truth.** The results databases and run logs
-  under `results/` are gitignored. A fresh checkout has no recorded
-  numbers until you rerun the grid and the analysis. The generated
-  files under `site/` are tracked snapshots of the v2 grid with the
-  v1 grid as an appendix.
+- **Exported results.** Summary CSVs and charts under `docs/results/`
+  are tracked snapshots. The export script builds full database and log
+  archives for GitHub Releases. Rerunning models is still the only way
+  to create new runs. See `docs/RELEASING.md` for the export,
+  verification, restore, and release steps.
 - **Plain generated HTML.** The site is one generated page with inline
   CSS and JavaScript. It uses no framework and loads no external assets.
   Task filtering runs in the browser only.

@@ -1,0 +1,14 @@
+{
+  "n_runs": 120,
+  "n_tasks": 30,
+  "n_models": 4,
+  "overall_passed": 32,
+  "overall_pass_rate": 0.26666666666666666,
+  "overall_ci_low": 0.19568455046725242,
+  "overall_ci_high": 0.352124393861476,
+  "best_model": "qwen3.7-plus",
+  "total_list_cost": 5.89781048,
+  "total_billed": 0.0,
+  "total_allowance": 3.44543276,
+  "generated_at": "2026-12-12T10:30:19.384821+00:00"
+}

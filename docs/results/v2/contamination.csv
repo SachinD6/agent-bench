@@ -1,0 +1,10 @@
+model,bucket,n,passed
+deepseek-v4.1-flash,before_cutoff,1,0
+deepseek-v4.1-flash,after_cutoff,30,9
+deepseek-v4.1-flash,unknown_cutoff,0,0
+glm-5.3-flash,before_cutoff,0,0
+glm-5.3-flash,after_cutoff,0,0
+glm-5.3-flash,unknown_cutoff,31,13
+muse-ember-1.1-free,before_cutoff,0,0
+muse-ember-1.1-free,after_cutoff,0,0
+muse-ember-1.1-free,unknown_cutoff,31,5

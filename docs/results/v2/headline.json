@@ -1,0 +1,14 @@
+{
+  "n_runs": 93,
+  "n_tasks": 31,
+  "n_models": 3,
+  "overall_passed": 27,
+  "overall_pass_rate": 0.2903225806451613,
+  "overall_ci_low": 0.2078540154433421,
+  "overall_ci_high": 0.3894259050067405,
+  "best_model": "glm-5.3-flash",
+  "total_list_cost": 0.42424,
+  "total_billed": 0.0,
+  "total_allowance": 0.32480695,
+  "generated_at": "2026-12-12T16:39:45.528869+00:00"
+}

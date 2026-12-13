@@ -1,0 +1,10 @@
+model,reason_code,count
+deepseek-v4.1-flash,no_patch,20
+deepseek-v4.1-flash,passed,9
+deepseek-v4.1-flash,wrong_behaviour,2
+glm-5.3-flash,passed,13
+glm-5.3-flash,no_patch,12
+glm-5.3-flash,wrong_behaviour,6
+muse-ember-1.1-free,no_patch,25
+muse-ember-1.1-free,passed,5
+muse-ember-1.1-free,wrong_behaviour,1
