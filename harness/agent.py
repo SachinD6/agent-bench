@@ -22,6 +22,8 @@ from harness.models import (
 from harness.sandbox import Sandbox, SandboxConfig
 
 MAX_TOOL_RESULT_CHARS = 12000
+DEFAULT_READ_LIMIT = 400
+MAX_READ_LIMIT = 2000
 DIFF_COMMAND = "git add -A && git diff --cached"
 
 SYSTEM_PROMPT = """You are a coding agent working in a repository at /app.
@@ -29,7 +31,9 @@ There is no network access. All file paths are relative to /app
 unless they start with /app/.
 
 Tools:
-- read_file(path): read a text file.
+- read_file(path, offset, limit): read a text file. offset is a
+  1-based start line and limit is the max lines shown (default
+  400, max 2000).
 - edit_file(path, old_text, new_text): replace old_text with
   new_text. old_text must occur exactly once in the file, and
   the match is exact.
@@ -48,6 +52,8 @@ class AgentConfig:
     timeout_seconds: float = 900
     command_timeout: int = 120
     session_id: str = "agent-bench"
+    temperature: float = 0.7
+    seed: int | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +82,7 @@ class AgentResult:
     model: str
 
 
-def _tool(name, description, properties):
+def _tool(name, description, properties, required=None):
     return {
         "type": "function",
         "function": {
@@ -85,7 +91,9 @@ def _tool(name, description, properties):
             "parameters": {
                 "type": "object",
                 "properties": properties,
-                "required": list(properties),
+                "required": (
+                    list(properties) if required is None else list(required)
+                ),
             },
         },
     }
@@ -94,8 +102,19 @@ def _tool(name, description, properties):
 TOOL_DEFINITIONS = [
     _tool(
         "read_file",
-        "Read a text file in /app.",
-        {"path": {"type": "string", "description": "File path"}},
+        "Read a text file in /app. Offset and limit page long files.",
+        {
+            "path": {"type": "string", "description": "File path"},
+            "offset": {
+                "type": "integer",
+                "description": "1-based first line, default 1",
+            },
+            "limit": {
+                "type": "integer",
+                "description": "Max lines, default 400, max 2000",
+            },
+        },
+        required=("path",),
     ),
     _tool(
         "edit_file",
@@ -132,8 +151,19 @@ def write_step_log(path, record: StepRecord) -> None:
         handle.write(json.dumps(asdict(record)) + "\n")
 
 
-def _truncate(text: str) -> str:
-    return text[:MAX_TOOL_RESULT_CHARS]
+def _truncate(text: str, *, tail_aware: bool = False) -> str:
+    if len(text) <= MAX_TOOL_RESULT_CHARS:
+        return text
+    if not tail_aware:
+        return text[:MAX_TOOL_RESULT_CHARS]
+    # Command output carries the failure summary at the end, so keep both ends.
+    half = MAX_TOOL_RESULT_CHARS // 2
+    skipped = len(text) - 2 * half
+    return (
+        f"{text[:half]}"
+        f"\n...[{skipped} characters truncated]...\n"
+        f"{text[-half:]}"
+    )
 
 
 def _normalize_path(raw: Any) -> str:
@@ -158,10 +188,26 @@ def _read_file(sandbox, args: Mapping[str, Any]) -> str:
         path = _normalize_path(args.get("path"))
     except ValueError as exc:
         return f"Error: {exc}"
+    offset = args.get("offset", 1)
+    limit = args.get("limit", DEFAULT_READ_LIMIT)
+    for name, value in (("offset", offset), ("limit", limit)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            return f"Error: read_file {name} must be a positive integer."
+    limit = min(limit, MAX_READ_LIMIT)
     try:
-        return sandbox.read_text(f"/app/{path}")
+        text = sandbox.read_text(f"/app/{path}")
     except Exception as exc:
         return f"Error reading {path}: {exc}"
+    lines = text.splitlines(keepends=True)
+    total = len(lines)
+    start = offset - 1
+    end = min(start + limit, total)
+    chunk = "".join(lines[start:end])
+    if start > 0 or end < total:
+        if chunk and not chunk.endswith("\n"):
+            chunk += "\n"
+        chunk += f"[showing lines {offset}-{end} of {total}]"
+    return _truncate(chunk)
 
 
 def _edit_file(sandbox, args: Mapping[str, Any]) -> str:
@@ -359,6 +405,8 @@ async def run_agent(
                 settings=settings,
                 tools=TOOL_DEFINITIONS,
                 session_id=config.session_id,
+                temperature=config.temperature,
+                seed=config.seed,
             )
         except BudgetExceededError as exc:
             _log(log_sink, _record(step, config, error=str(exc)))
@@ -417,7 +465,9 @@ async def run_agent(
             parsed,
             _command_timeout(config, started),
         )
-        tool_result = _truncate(raw_result)
+        tool_result = _truncate(
+            raw_result, tail_aware=tool_call.name == "run_command"
+        )
         messages.append(_tool_message(tool_call, tool_result))
         _log(
             log_sink,

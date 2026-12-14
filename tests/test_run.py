@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import harness.run as run_module
-from harness.models import BudgetTracker
+from harness.models import BudgetTracker, Settings
 from harness.run import (
     RunConfig,
     RunOutcome,
@@ -16,6 +16,7 @@ from harness.run import (
     default_config_hash,
     execute_grid,
     init_db,
+    make_real_run_one,
 )
 
 
@@ -409,6 +410,88 @@ def test_dual_config_hash_differs_and_tracks_prompt_and_tools(
     assert default_config_hash(mode="dual", **kwargs) != dual
 
 
+def test_temperature_changes_dual_hash_but_never_legacy_hash():
+    kwargs = {
+        "max_steps": 18,
+        "timeout_seconds": 600.0,
+        "command_timeout": 120,
+    }
+    assert default_config_hash(**kwargs) == "a7fa3fdc4267"
+    assert default_config_hash(temperature=0.1, **kwargs) == "a7fa3fdc4267"
+    cool = default_config_hash(mode="dual", temperature=0.1, **kwargs)
+    warm = default_config_hash(mode="dual", temperature=0.7, **kwargs)
+    assert cool != warm
+    config = RunConfig(
+        models=("model-a",), seeds=(0,), mode="dual", timeout_seconds=600.0
+    )
+    assert config.config_hash == warm
+
+
+class _FakeSandbox:
+    def __init__(self, config):
+        self.config = config
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+
+def test_make_real_run_one_passes_temperature_and_seed(
+    monkeypatch, tmp_path
+):
+    captured = {}
+
+    async def fake_run_agent(
+        task, *, sandbox, tracker, settings, config, log_sink
+    ):
+        captured["config"] = config
+        return SimpleNamespace(
+            diff="",
+            submitted=False,
+            stop_reason="max_steps",
+            steps_used=0,
+            model=config.model,
+        )
+
+    monkeypatch.setattr(run_module, "Sandbox", _FakeSandbox)
+    monkeypatch.setattr(run_module, "run_agent", fake_run_agent)
+    monkeypatch.setattr(
+        run_module,
+        "grade_task",
+        lambda *args, **kwargs: SimpleNamespace(
+            passed=False,
+            reason_code="no_patch",
+            fail_to_pass_passed=0,
+            pass_to_pass_passed=0,
+        ),
+    )
+    task = SimpleNamespace(
+        id="task-1", repo="org/repo", base_commit="abcdef1234"
+    )
+    config = RunConfig(
+        models=("model-a",),
+        seeds=(4,),
+        temperature=0.2,
+        config_hash="cfg-seed",
+    )
+    run_one = make_real_run_one(
+        {"task-1": task},
+        settings=Settings(api_key="k"),
+        config=config,
+        runs_dir=tmp_path,
+        tracker=BudgetTracker(cap_usd=1.0),
+    )
+
+    asyncio.run(
+        run_one(RunSpec(task_id="task-1", model="model-a", seed=4))
+    )
+
+    assert captured["config"].temperature == 0.2
+    assert captured["config"].seed == 4
+
+
 @pytest.mark.parametrize(
     "submitted,passed,expected",
     [
@@ -441,6 +524,7 @@ def test_execute_grid_stores_dual_fields_and_step_cap(tmp_path):
         max_steps=30,
         mode="dual",
         config_hash="cfg-dual",
+        temperature=0.3,
     )
     outcomes = {
         "task-0": _outcome(
@@ -467,10 +551,14 @@ def test_execute_grid_stores_dual_fields_and_step_cap(tmp_path):
 
     async def fake(spec):
         running = db.execute(
-            "SELECT status, step_cap FROM runs WHERE run_id = ?",
+            "SELECT status, step_cap, temperature FROM runs WHERE run_id = ?",
             (spec.run_id,),
         ).fetchone()
-        running_rows[spec.task_id] = (running["status"], running["step_cap"])
+        running_rows[spec.task_id] = (
+            running["status"],
+            running["step_cap"],
+            running["temperature"],
+        )
         return outcomes[spec.task_id]
 
     counts = _run(
@@ -481,7 +569,7 @@ def test_execute_grid_stores_dual_fields_and_step_cap(tmp_path):
         config=config,
     )
     assert counts["completed"] == 3
-    assert set(running_rows.values()) == {("running", 30)}
+    assert set(running_rows.values()) == {("running", 30, 0.3)}
     rows = {row["task_id"]: row for row in _rows(db)}
     assert rows["task-0"]["submitted"] == 1
     assert rows["task-0"]["graded_as_submitted"] == 1
@@ -495,7 +583,7 @@ def test_execute_grid_stores_dual_fields_and_step_cap(tmp_path):
     assert rows["task-2"]["graded_as_submitted"] == 0
     assert rows["task-2"]["graded_at_cap"] == 0
     assert {row["step_cap"] for row in rows.values()} == {30}
-    assert {row["temperature"] for row in rows.values()} == {None}
+    assert {row["temperature"] for row in rows.values()} == {0.3}
     db.close()
 
 
@@ -523,6 +611,7 @@ def test_execute_grid_skipped_budget_rows_carry_step_cap(tmp_path):
     for task_id in ("task-1", "task-2"):
         assert rows[task_id]["status"] == "skipped_budget"
         assert rows[task_id]["step_cap"] == 42
+        assert rows[task_id]["temperature"] == 0.7
         assert rows[task_id]["submitted"] == 0
         assert rows[task_id]["graded_as_submitted"] is None
         assert rows[task_id]["graded_at_cap"] is None
@@ -628,7 +717,7 @@ def test_init_db_migrates_old_schema_and_preserves_legacy_row(tmp_path):
     assert dual["graded_as_submitted"] == 1
     assert dual["graded_at_cap"] == 1
     assert dual["step_cap"] == 30
-    assert dual["temperature"] is None
+    assert dual["temperature"] == 0.7
     assert dual["source_config_hash"] is None
     db.close()
 

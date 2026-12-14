@@ -7,6 +7,7 @@ from harness.agent import (
     TOOL_DEFINITIONS,
     AgentConfig,
     _load_dotenv,
+    execute_tool,
     run_agent,
     write_step_log,
 )
@@ -78,7 +79,16 @@ class FakeModel:
         self.calls = []
 
     async def __call__(
-        self, model, messages, *, tracker, settings, tools, session_id
+        self,
+        model,
+        messages,
+        *,
+        tracker,
+        settings,
+        tools,
+        session_id,
+        temperature=None,
+        seed=None,
     ):
         self.calls.append(
             {
@@ -86,6 +96,8 @@ class FakeModel:
                 "messages": list(messages),
                 "tools": tools,
                 "session_id": session_id,
+                "temperature": temperature,
+                "seed": seed,
             }
         )
         item = self.scripted.pop(0)
@@ -113,14 +125,18 @@ def _tool_contents(model):
     return contents
 
 
-def test_tool_definitions_have_four_identical_tools():
+def test_tool_definitions_have_four_tools_with_only_read_file_optionals():
     names = [tool["function"]["name"] for tool in TOOL_DEFINITIONS]
     assert names == ["read_file", "edit_file", "run_command", "submit"]
     for tool in TOOL_DEFINITIONS:
         assert tool["type"] == "function"
         params = tool["function"]["parameters"]
         assert params["type"] == "object"
-        assert params["required"] == list(params["properties"])
+        if tool["function"]["name"] == "read_file":
+            assert params["required"] == ["path"]
+            assert set(params["properties"]) == {"path", "offset", "limit"}
+        else:
+            assert params["required"] == list(params["properties"])
 
 
 def test_run_agent_reads_edits_and_submits():
@@ -180,6 +196,101 @@ def test_run_agent_reads_edits_and_submits():
     assert assistant["tool_calls"][0]["type"] == "function"
     assert model.calls[0]["tools"] == TOOL_DEFINITIONS
     assert model.calls[0]["session_id"] == "test-session"
+
+
+def test_agent_passes_temperature_and_seed_to_model():
+    model = FakeModel([_response("call_1", "submit", {"summary": "done"})])
+
+    asyncio.run(
+        run_agent(
+            _task(),
+            sandbox=FakeSandbox(),
+            tracker=BudgetTracker(cap_usd=10.0),
+            config=_config(temperature=0.2, seed=11),
+            model_fn=model,
+        )
+    )
+
+    assert model.calls[0]["temperature"] == 0.2
+    assert model.calls[0]["seed"] == 11
+    assert _config().temperature == 0.7
+    assert _config().seed is None
+
+
+def test_read_file_offset_and_limit_page_lines():
+    content = "".join(f"line{index}\n" for index in range(1, 6))
+    sandbox = FakeSandbox({"big.txt": content})
+    model = FakeModel(
+        [
+            _response(
+                "call_1",
+                "read_file",
+                {"path": "big.txt", "offset": 2, "limit": 2},
+            ),
+            _response("call_2", "submit", {"summary": "done"}),
+        ]
+    )
+
+    asyncio.run(
+        run_agent(
+            _task(),
+            sandbox=sandbox,
+            tracker=BudgetTracker(cap_usd=10.0),
+            config=_config(),
+            model_fn=model,
+        )
+    )
+
+    assert _tool_contents(model) == [
+        "line2\nline3\n[showing lines 2-3 of 5]"
+    ]
+    assert execute_tool(sandbox, "read_file", {"path": "big.txt"}) == content
+
+
+class LongOutputSandbox(FakeSandbox):
+    def __init__(self, output):
+        super().__init__()
+        self.output = output
+
+    def run(self, command, timeout=None):
+        if "git diff --cached" in command:
+            return super().run(command, timeout)
+        return CommandResult(0, self.output, "", False)
+
+
+def test_run_command_truncation_keeps_head_and_tail():
+    output = "HEAD" + "x" * 13000 + "TAIL"
+    model = FakeModel(
+        [
+            _response("call_1", "run_command", {"command": "cat big"}),
+            _response("call_2", "submit", {"summary": "done"}),
+        ]
+    )
+
+    asyncio.run(
+        run_agent(
+            _task(),
+            sandbox=LongOutputSandbox(output),
+            tracker=BudgetTracker(cap_usd=10.0),
+            config=_config(),
+            model_fn=model,
+        )
+    )
+
+    result = _tool_contents(model)[0]
+    assert result.startswith("HEAD")
+    assert result.endswith("TAIL")
+    assert "...[1008 characters truncated]..." in result
+    assert len(result) > 12000
+
+
+def test_read_file_truncation_keeps_head_only():
+    sandbox = FakeSandbox({"huge.txt": "y" * 20000})
+
+    result = execute_tool(sandbox, "read_file", {"path": "huge.txt"})
+
+    assert result == "y" * 12000
+    assert "truncated" not in result
 
 
 def test_edit_missing_old_text_errors_without_writing():

@@ -198,6 +198,7 @@ class RunConfig:
     max_steps: int = 18
     timeout_seconds: float = 600
     command_timeout: int = 120
+    temperature: float = 0.7
     config_hash: str = ""
     mode: str = "legacy"
 
@@ -213,6 +214,7 @@ class RunConfig:
                     timeout_seconds=self.timeout_seconds,
                     command_timeout=self.command_timeout,
                     mode=self.mode,
+                    temperature=self.temperature,
                 ),
             )
 
@@ -415,6 +417,19 @@ async def execute_grid(
     semaphore = asyncio.Semaphore(config.concurrency)
     lock = asyncio.Lock()
 
+    def insert(spec, status, started_at, finished_at, **fields) -> None:
+        _insert_row(
+            db,
+            spec,
+            config.config_hash,
+            status,
+            started_at,
+            finished_at,
+            step_cap=config.max_steps,
+            temperature=config.temperature,
+            **fields,
+        )
+
     async def worker(spec: RunSpec) -> None:
         async with semaphore:
             async with lock:
@@ -426,52 +441,36 @@ async def execute_grid(
             except BudgetExceededError as exc:
                 stamp = now()
                 async with lock:
-                    _insert_row(
-                        db,
+                    insert(
                         spec,
-                        config.config_hash,
                         "skipped_budget",
                         stamp,
                         stamp,
                         stop_reason="budget_exceeded",
                         error=str(exc)[:500],
-                        step_cap=config.max_steps,
                     )
                 counts["skipped_budget"] += 1
                 return
             started_at = now()
             async with lock:
-                _insert_row(
-                    db,
-                    spec,
-                    config.config_hash,
-                    "running",
-                    started_at,
-                    None,
-                    step_cap=config.max_steps,
-                )
+                insert(spec, "running", started_at, None)
             try:
                 outcome = await run_one(spec)
             except Exception as exc:
                 async with lock:
-                    _insert_row(
-                        db,
+                    insert(
                         spec,
-                        config.config_hash,
                         "error",
                         started_at,
                         now(),
                         stop_reason="error",
                         error=str(exc)[:500],
-                        step_cap=config.max_steps,
                     )
                 counts["error"] += 1
                 return
             async with lock:
-                _insert_row(
-                    db,
+                insert(
                     spec,
-                    config.config_hash,
                     outcome.status,
                     started_at,
                     now(),
@@ -490,7 +489,6 @@ async def execute_grid(
                     submitted=outcome.submitted,
                     graded_as_submitted=outcome.graded_as_submitted,
                     graded_at_cap=outcome.graded_at_cap,
-                    step_cap=config.max_steps,
                 )
             counts[outcome.status] = counts.get(outcome.status, 0) + 1
 
@@ -534,6 +532,8 @@ def make_real_run_one(
             timeout_seconds=config.timeout_seconds,
             command_timeout=config.command_timeout,
             session_id=spec.run_id,
+            temperature=config.temperature,
+            seed=spec.seed,
         )
         sandbox_config = SandboxConfig(
             image=image,
@@ -615,6 +615,7 @@ async def _run_cli(args) -> dict[str, Any]:
         max_steps=args.max_steps,
         timeout_seconds=args.timeout_seconds,
         command_timeout=args.command_timeout,
+        temperature=args.temperature,
         mode=args.mode,
     )
     tasks = _load_tasks(args.tasks_dir)
@@ -659,6 +660,7 @@ def main(argv=None) -> int:
     parser.add_argument("--max-steps", type=int, default=18)
     parser.add_argument("--timeout-seconds", type=float, default=600)
     parser.add_argument("--command-timeout", type=int, default=120)
+    parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument(
         "--mode", choices=("legacy", "dual"), default="legacy"
     )
