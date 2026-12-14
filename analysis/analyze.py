@@ -85,7 +85,12 @@ def wilson_ci(passed, n):
 def _completed(df):
     if df.empty or "status" not in df.columns:
         return df
-    return df[df["status"] == "completed"]
+    # Provider-blocked rows are not model attempts.
+    mask = df["status"] == "completed"
+    if "stop_reason" in df.columns:
+        stop = df["stop_reason"].fillna("").astype(str).str.strip()
+        mask = mask & (stop != "error")
+    return df[mask]
 
 
 def _model_row(model, grp):
@@ -281,8 +286,8 @@ def _finish(fig, ax, title, ylabel, path):
 def _chart_pass_rate(by_model, path):
     fig, ax = plt.subplots()
     if not by_model.empty:
-        lower = by_model["pass_rate"] - by_model["ci_low"]
-        upper = by_model["ci_high"] - by_model["pass_rate"]
+        lower = (by_model["pass_rate"] - by_model["ci_low"]).clip(lower=0)
+        upper = (by_model["ci_high"] - by_model["pass_rate"]).clip(lower=0)
         ax.bar(
             by_model["model"],
             by_model["pass_rate"],

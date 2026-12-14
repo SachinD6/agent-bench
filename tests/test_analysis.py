@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import pandas as pd
 import pytest
@@ -7,6 +8,7 @@ from analysis.analyze import (
     contamination_split,
     headline,
     load_runs,
+    reason_breakdown,
     summarize_by_model,
     wilson_ci,
 )
@@ -194,3 +196,45 @@ def test_headline_best_model_tie_breaks_on_cost():
     assert result["overall_passed"] == 2
     assert result["overall_pass_rate"] == 0.5
     assert result["generated_at"]
+
+
+def test_blocked_rows_do_not_change_summary_headline_or_reasons(grid):
+    db_path, tasks_dir, _ = grid
+    df = load_runs(db_path, tasks_dir)
+    base_model = summarize_by_model(df)
+    base_headline = headline(df, base_model)
+    base_reasons = reason_breakdown(df)
+
+    db = sqlite3.connect(db_path)
+    _insert(db, "run-x1", "task-a", "model-z", True, "passed", "error", 0.90)
+    _insert(
+        db, "run-x2", "task-b", "model-z", False,
+        "wrong_behaviour", "error", 0.90,
+    )
+    db.close()
+
+    with_blocked = load_runs(db_path, tasks_dir)
+    assert summarize_by_model(with_blocked).equals(base_model)
+    current = headline(with_blocked, summarize_by_model(with_blocked))
+    assert {
+        key: value
+        for key, value in current.items()
+        if key != "generated_at"
+    } == {
+        key: value
+        for key, value in base_headline.items()
+        if key != "generated_at"
+    }
+    assert reason_breakdown(with_blocked).equals(base_reasons)
+
+
+def test_build_label_rows_skips_blocked_rows(grid):
+    db_path, tasks_dir, runs_dir = grid
+    db = sqlite3.connect(db_path)
+    _insert(
+        db, "run-x1", "task-a", "model-z", False, "no_patch", "error", 0.90
+    )
+    db.close()
+
+    built = build_label_rows(db_path, tasks_dir, runs_dir)
+    assert "run-x1" not in {row["run_id"] for row in built}

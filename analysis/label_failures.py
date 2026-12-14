@@ -97,6 +97,10 @@ def build_label_rows(db_path, tasks_dir, runs_dir):
     df = load_runs(db_path, tasks_dir)
     tasks = load_tasks(tasks_dir)
     failed = df[(df["status"] == "completed") & (~df["passed"].astype(bool))]
+    if "stop_reason" in failed.columns:
+        # Provider-blocked rows are not model attempts.
+        stop = failed["stop_reason"].fillna("").astype(str).str.strip()
+        failed = failed[stop != "error"]
     if "run_id" in failed.columns:
         failed = failed.sort_values("run_id")
     rows = []

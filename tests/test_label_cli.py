@@ -344,7 +344,7 @@ def _make_grid(tmp_path):
     return db_path, tasks_dir, runs_dir
 
 
-def test_include_errors_off_excludes_error_rows_and_sorts(tmp_path):
+def test_candidate_rows_exclude_error_rows_even_when_requested(tmp_path):
     db_path, tasks_dir, runs_dir = _make_grid(tmp_path)
 
     rows = build_candidate_rows(db_path, tasks_dir, runs_dir)
@@ -360,7 +360,6 @@ def test_include_errors_off_excludes_error_rows_and_sorts(tmp_path):
         db_path, tasks_dir, runs_dir, include_errors=True
     )
     assert [row["run_id"] for row in with_errors] == [
-        "run-error",
         "run-fail-a1",
         "run-fail-a2",
         "run-fail-b",

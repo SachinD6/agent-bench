@@ -56,8 +56,14 @@ Residual risks remain, stated plainly:
 
 ## Statistics
 
-Pass rates carry 95 percent Wilson intervals. `analysis/analyze.py` computes each interval with a Wilson proportion interval at alpha 0.05. Rates use completed runs only. README.md records that the Wilson intervals overlap at 31 runs per v2 model, so the order in the v2 headline table is not a settled ranking.
+Pass rates carry 95 percent Wilson intervals. `analysis/analyze.py` computes each interval with a Wilson proportion interval at alpha 0.05. Rates use genuine completed runs only. README.md records that the Wilson intervals overlap at 31 runs per v2 model, so the order in the v2 headline table is not a settled ranking.
 
 A completed genuine attempt is a completed row whose `stop_reason` is not `error`. The genuine filter in `analysis/step_sensitivity.py` requires status `completed` and `stop_reason` not equal to `error`. README.md states the same rule for Phase 9 counts. Passes count genuine attempts only.
 
-[PENDING: paired comparison for a repeats experiment.] When a repeats experiment runs, outcomes will be compared in pairs across repeats for the same task and model, and that paired result will be added to this section then. No paired repeat result exists in the recorded grids yet. Repeats also need care because `call_model` takes no seed parameter, so a repeat with a different recorded seed would send the same prompts with only a different session id and would not be an independent sample.
+The experiment itself is pending until the repeats grid completes, so no pass@1, pass@k, or McNemar result is recorded yet. The statistics are implemented in `analysis/repeats.py`.
+
+pass@1 is the pooled pass rate over genuine attempts, with a 95 percent Wilson interval. pass@k counts a task as passed when at least one of its k repeats passed. It uses only tasks with exactly k genuine attempts and carries a 95 percent Wilson interval over those tasks. Tasks with any other repeat count are skipped and reported in the summary as included and excluded task counts.
+
+Pairwise comparisons match outcomes on task id and seed. For each unordered model pair the code counts discordant cells, b for first model pass and second model fail, and c for first model fail and second model pass. McNemar's test uses the exact binomial form when b + c is 25 or less and the asymptotic chi-square form above 25. Effect sizes are the risk difference (the first model's paired pass rate minus the second's) and the odds ratio b/c. Provider-blocked rows are excluded from every statistic in this section.
+
+Repeats also need care because `call_model` takes no seed parameter, so a repeat with a different recorded seed would send the same prompts with only a different session id and would not be an independent sample.

@@ -288,9 +288,11 @@ def _query_completed(db_path):
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
+        # Provider-blocked rows are not model attempts.
         rows = conn.execute(
             "SELECT task_id, model, passed, reason_code, stop_reason, "
             "steps, cost_usd FROM runs WHERE status = 'completed' "
+            "AND COALESCE(stop_reason, '') != 'error' "
             "ORDER BY task_id, model"
         ).fetchall()
     finally:
