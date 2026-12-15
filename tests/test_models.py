@@ -110,6 +110,46 @@ def test_call_returns_text_tool_call_tokens_and_records_spend(monkeypatch):
     assert seen["timeout"] == 120
 
 
+def test_seed_is_sent_only_when_set_and_temperature_passes_through(
+    monkeypatch,
+):
+    monkeypatch.setattr(models, "RETRY_BACKOFF_SECONDS", 0)
+    calls = []
+
+    async def fake(**kwargs):
+        calls.append(kwargs)
+        return _no_tools_response()
+
+    monkeypatch.setattr(litellm, "acompletion", fake)
+    tracker = BudgetTracker(cap_usd=1.0)
+    settings = Settings(api_key="test-key")
+
+    asyncio.run(
+        call_model(
+            "deepseek-v4.1-flash",
+            [{"role": "user", "content": "hi"}],
+            tracker=tracker,
+            settings=settings,
+            temperature=0.2,
+        )
+    )
+    asyncio.run(
+        call_model(
+            "deepseek-v4.1-flash",
+            [{"role": "user", "content": "hi"}],
+            tracker=tracker,
+            settings=settings,
+            temperature=0.7,
+            seed=7,
+        )
+    )
+
+    assert calls[0]["temperature"] == 0.2
+    assert "seed" not in calls[0]
+    assert calls[1]["temperature"] == 0.7
+    assert calls[1]["seed"] == 7
+
+
 def test_cap_reached_raises_without_calling_model(monkeypatch):
     monkeypatch.setattr(models, "RETRY_BACKOFF_SECONDS", 0)
     calls = []

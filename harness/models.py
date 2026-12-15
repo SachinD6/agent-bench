@@ -275,6 +275,7 @@ def _build_kwargs(
     session_id: str | None,
     max_tokens: int | None,
     temperature: float | None,
+    seed: int | None,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {
         "model": f"openai/{model}",
@@ -293,6 +294,8 @@ def _build_kwargs(
         kwargs["max_tokens"] = max_tokens
     if temperature is not None:
         kwargs["temperature"] = temperature
+    if seed is not None:
+        kwargs["seed"] = seed
     return kwargs
 
 
@@ -306,7 +309,9 @@ async def call_model(
     session_id: str | None = None,
     max_tokens: int | None = None,
     temperature: float | None = None,
+    seed: int | None = None,
 ) -> ModelResponse:
+    """Provider support for seed and temperature varies; both pass through."""
     effective = settings if settings is not None else Settings.from_env()
     tracker.ensure_available()
     kwargs = _build_kwargs(
@@ -317,6 +322,7 @@ async def call_model(
         session_id=session_id,
         max_tokens=max_tokens,
         temperature=temperature,
+        seed=seed,
     )
     started = time.monotonic()
     raw: Any = None
